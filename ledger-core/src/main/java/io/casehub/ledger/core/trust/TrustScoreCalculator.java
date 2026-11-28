@@ -43,12 +43,18 @@ public class TrustScoreCalculator {
             Map<String, TrustScoreComputer.ActorScore> capabilityScores,
             Map<String, Double> dimensionScores,
             Map<String, Map<String, Double>> capabilityDimensionScores,
-            TrustScoreComputer.ActorScore globalScore) {
+            TrustScoreComputer.ActorScore globalScore,
+            BetaPrior appliedGlobalPrior) {
     }
 
     public ComputedScores computeAll(final List<LedgerEntry> decisions,
                                      final Map<UUID, List<LedgerAttestation>> attestationsByEntry,
-                                     final Instant now) {
+                                     final Instant now) {return computeAll(decisions, attestationsByEntry, now, BetaPrior.UNINFORMED);}
+
+    public ComputedScores computeAll(final List<LedgerEntry> decisions,
+                                     final Map<UUID, List<LedgerAttestation>> attestationsByEntry,
+                                     final Instant now,
+                                     final BetaPrior globalPrior) {
         final TrustScoreComputer computer = new TrustScoreComputer(decayFunction);
 
         final List<LedgerAttestation> rawAttestations = new ArrayList<>();
@@ -133,18 +139,21 @@ public class TrustScoreCalculator {
             }
         }
 
-        // ── Global pass ──────────────────────────────────────────────────────
+        // ── Global pass (uses prior) ─────────────────────────────────────────
         final List<LedgerAttestation> selected =
                 globalScoreStrategy.selectAttestations(rawAttestations);
         final Map<UUID, List<LedgerAttestation>> selectedByEntry = selected.stream()
                                                                            .collect(Collectors.groupingBy(a -> a.ledgerEntryId));
 
-        final TrustScoreComputer.ActorScore betaGlobal = computer.compute(decisions, selectedByEntry, now, weights);
-        final TrustScoreComputer.ActorScore globalScore =
-                globalScoreStrategy.derive(capabilityScores, rawAttestations)
-                                   .orElse(betaGlobal);
+        final TrustScoreComputer.ActorScore betaGlobal =
+                computer.compute(decisions, selectedByEntry, now, weights, globalPrior);
+        final java.util.Optional<TrustScoreComputer.ActorScore> derived =
+                globalScoreStrategy.derive(capabilityScores, rawAttestations);
+        final TrustScoreComputer.ActorScore globalScore = derived.orElse(betaGlobal);
+        final BetaPrior                     applied     = derived.isPresent() ? null : globalPrior;
 
-        return new ComputedScores(capabilityScores, dimensionScores, capDimScores, globalScore);
+        return new ComputedScores(capabilityScores, dimensionScores, capDimScores, globalScore, applied);
     }
+
 
 }
