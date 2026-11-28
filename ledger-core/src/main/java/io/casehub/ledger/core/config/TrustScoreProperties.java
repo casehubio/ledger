@@ -20,9 +20,10 @@ public record TrustScoreProperties(
         AttestationAggregator.Strategy aggregationStrategy
 ) {
 
-    public record EigenTrustProperties(boolean enabled, double alpha, Optional<List<String>> preTrustedActors) {
+    public record EigenTrustProperties(boolean enabled, double alpha, Optional<List<String>> preTrustedActors,
+                                       double priorStrengthMax) {
         public static EigenTrustProperties defaults() {
-            return new EigenTrustProperties(false, 0.15, Optional.empty());
+            return new EigenTrustProperties(false, 0.15, Optional.empty(), 50.0);
         }
     }
 

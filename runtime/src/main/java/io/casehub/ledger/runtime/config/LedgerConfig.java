@@ -341,11 +341,12 @@ public interface LedgerConfig {
         interface EigenTrustConfig {
 
             /**
-             * When {@code true}, EigenTrust power iteration runs after the Bayesian Beta pass
-             * to compute transitive global trust scores across the agent mesh. Off by default —
-             * requires an established attestation network to produce meaningful results.
+             * When {@code true}, EigenTrust power iteration runs before the Bayesian Beta pass
+             * to derive an informative Beta prior (α₀, β₀) from transitive network position.
+             * Off by default — requires an established attestation network to produce
+             * meaningful results.
              *
-             * @return {@code true} if EigenTrust transitivity computation is enabled; {@code false} by default
+             * @return {@code true} if EigenTrust prior derivation is enabled; {@code false} by default
              */
             @WithDefault("false")
             boolean enabled();
@@ -368,6 +369,16 @@ public interface LedgerConfig {
              * @return list of pre-trusted actor IDs; empty by default
              */
             java.util.Optional<java.util.List<String>> preTrustedActors();
+
+            /**
+             * Maximum prior strength κ. Prevents pathological κ estimates from low-variance
+             * populations. The effective κ is {@code min(fitted_κ, priorStrengthMax × ramp)}.
+             *
+             * @return maximum κ ceiling (default 50.0)
+             */
+            @WithDefault("50.0")
+            double priorStrengthMax();
+
         }
 
         /**

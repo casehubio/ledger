@@ -128,7 +128,7 @@ public class LedgerConfigurationProperties {
         TrustScoreProperties toProperties() {
             return new TrustScoreProperties(
                     enabled, decayHalfLifeDays, routingEnabled, routingDeltaThreshold, schedule,
-                    new TrustScoreProperties.EigenTrustProperties(eigentrust.enabled, eigentrust.alpha, Optional.ofNullable(eigentrust.preTrustedActors)),
+                    new TrustScoreProperties.EigenTrustProperties(eigentrust.enabled, eigentrust.alpha, Optional.ofNullable(eigentrust.preTrustedActors), eigentrust.priorStrengthMax),
                     new TrustScoreProperties.ExportProperties(Optional.ofNullable(export.deploymentId)),
                     new TrustScoreProperties.BootstrapProperties(bootstrap.enabled),
                     new TrustScoreProperties.MaterializationProperties(materialization.enabled),
@@ -167,12 +167,15 @@ public class LedgerConfigurationProperties {
             private boolean enabled = false;
             private double alpha = 0.15;
             private List<String> preTrustedActors;
+            private double priorStrengthMax = 50.0;
             public boolean isEnabled() { return enabled; }
             public void setEnabled(boolean enabled) { this.enabled = enabled; }
             public double getAlpha() { return alpha; }
             public void setAlpha(double alpha) { this.alpha = alpha; }
             public List<String> getPreTrustedActors() { return preTrustedActors; }
             public void setPreTrustedActors(List<String> preTrustedActors) { this.preTrustedActors = preTrustedActors; }
+            public double getPriorStrengthMax() { return priorStrengthMax; }
+            public void setPriorStrengthMax(double priorStrengthMax) { this.priorStrengthMax = priorStrengthMax; }
         }
 
         public static class Export {

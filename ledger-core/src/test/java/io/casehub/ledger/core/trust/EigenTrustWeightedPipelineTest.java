@@ -83,7 +83,7 @@ class EigenTrustWeightedPipelineTest {
 
         var props = new TrustScoreProperties(
                 false, 90, true, 0.01, "24h",
-                new TrustScoreProperties.EigenTrustProperties(true, 0.15, Optional.empty()),
+                new TrustScoreProperties.EigenTrustProperties(true, 0.15, Optional.empty(), 50.0),
                 TrustScoreProperties.ExportProperties.defaults(),
                 TrustScoreProperties.BootstrapProperties.defaults(),
                 TrustScoreProperties.MaterializationProperties.defaults(),

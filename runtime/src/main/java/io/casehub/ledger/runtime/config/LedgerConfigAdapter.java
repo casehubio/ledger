@@ -42,7 +42,7 @@ public final class LedgerConfigAdapter {
                 ts.enabled(), ts.decayHalfLifeDays(), ts.routingEnabled(), ts.routingDeltaThreshold(),
                 ts.schedule(),
                 new TrustScoreProperties.EigenTrustProperties(
-                        ts.eigentrust().enabled(), ts.eigentrust().alpha(), ts.eigentrust().preTrustedActors()),
+                        ts.eigentrust().enabled(), ts.eigentrust().alpha(), ts.eigentrust().preTrustedActors(), ts.eigentrust().priorStrengthMax()),
                 new TrustScoreProperties.ExportProperties(ts.export().deploymentId()),
                 new TrustScoreProperties.BootstrapProperties(ts.bootstrap().enabled()),
                 new TrustScoreProperties.MaterializationProperties(ts.materialization().enabled()),
