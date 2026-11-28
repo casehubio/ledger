@@ -100,8 +100,18 @@ public final class TrustScoreComputer {
             final Map<UUID, List<LedgerAttestation>> attestationsByEntryId,
             final Instant now,
             final AttestationWeights weights) {
+        return compute(decisions, attestationsByEntryId, now, weights, BetaPrior.UNINFORMED);
+    }
+
+    public ActorScore compute(
+            final List<LedgerEntry> decisions,
+            final Map<UUID, List<LedgerAttestation>> attestationsByEntryId,
+            final Instant now,
+            final AttestationWeights weights,
+            final BetaPrior prior) {
         if (decisions.isEmpty()) {
-            return new ActorScore(0.5, 1.0, 1.0, 0, 0, 0, 0, 1.0);
+            return new ActorScore(prior.alpha() / (prior.alpha() + prior.beta()),
+                                  prior.alpha(), prior.beta(), 0, 0, 0, 0, 1.0);
         }
 
         final Map<String, AttestorCredibilityPolicy.CredibilityAssessment> credibilityByAttestorId =
@@ -116,7 +126,7 @@ public final class TrustScoreComputer {
             final List<LedgerAttestation> attestations = attestationsByEntryId.getOrDefault(entry.id, List.of());
             for (final LedgerAttestation attestation : attestations) {
                 if (attestation.attestorId != null && attestation.attestorId.equals(entry.actorId)) {
-                    continue; // self-attestation excluded
+                    continue;
                 }
                 final Instant attestationTime = attestation.occurredAt != null ? attestation.occurredAt : now;
                 final long    ageInDays       = Math.max(0, java.time.Duration.between(attestationTime, now).toDays());
@@ -138,8 +148,8 @@ public final class TrustScoreComputer {
         final double normFactor = sumRelevance == 0.0 ? 1.0 : sumBase / sumRelevance;
 
         // ── Pass 2: accumulate alpha/beta with normalised relevance ──────────
-        double alpha                    = 1.0;
-        double beta                     = 1.0;
+        double alpha                    = prior.alpha();
+        double beta                     = prior.beta();
         int    overturnedCount          = 0;
         int    totalPositive            = 0;
         int    totalNegative            = 0;
@@ -153,7 +163,7 @@ public final class TrustScoreComputer {
 
             for (final LedgerAttestation attestation : attestations) {
                 if (attestation.attestorId != null && attestation.attestorId.equals(entry.actorId)) {
-                    continue; // self-attestation excluded
+                    continue;
                 }
                 final Instant attestationTime = attestation.occurredAt != null ? attestation.occurredAt : now;
                 final long    ageInDays       = Math.max(0, java.time.Duration.between(attestationTime, now).toDays());
@@ -165,10 +175,9 @@ public final class TrustScoreComputer {
                                                              AttestorCredibilityPolicy.CredibilityAssessment.NEUTRAL);
                 final double credibilityWeight   = Math.max(0.0, Math.min(1.0, assessment.weight()));
                 final double relevWeight         = relevanceByAttestationId.getOrDefault(attestation.id, 1.0);
-                final double normalisedRelevance = relevWeight * normFactor; // may exceed 1.0
+                final double normalisedRelevance = relevWeight * normFactor;
                 final double effectiveWeight     = rawWeight * credibilityWeight * normalisedRelevance;
 
-                // credibilityRetention uses credibility-only accumulator
                 final boolean hasInsufficientData = assessment.flags() != null
                                                     && assessment.flags().contains(CredibilityFlag.INSUFFICIENT_DATA);
                 if (!hasInsufficientData) {
