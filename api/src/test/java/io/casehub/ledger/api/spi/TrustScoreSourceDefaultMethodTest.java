@@ -35,7 +35,7 @@ class TrustScoreSourceDefaultMethodTest {
         assertThat(detail.get().algorithm()).isEqualTo(TrustAlgorithm.BETA);
         assertThat(detail.get().directAttestationCount()).isEqualTo(-1);
         assertThat(detail.get().dataSufficiency()).isEqualTo(1.0);
-        assertThat(detail.get().mixingWeight()).isNull();
+        assertThat(detail.get().priorSource()).isNull();
     }
 
     @Test

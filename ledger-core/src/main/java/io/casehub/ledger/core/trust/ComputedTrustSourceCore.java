@@ -57,7 +57,8 @@ public class ComputedTrustSourceCore implements TrustScoreSource {
                 io.casehub.ledger.api.model.TrustAlgorithm.BETA,
                 directCount,
                 sufficiency,
-                null));
+                io.casehub.ledger.api.model.PriorSource.UNINFORMED,
+                null, null, null));
     }
 
 

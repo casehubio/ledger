@@ -35,7 +35,8 @@ public interface TrustScoreSource {
     default java.util.Optional<TrustScoreDetail> globalScoreDetail(final String actorId) {
         return globalScore(actorId).stream()
                                    .mapToObj(s -> new TrustScoreDetail(
-                                           s, TrustAlgorithm.BETA, -1, 1.0, null))
+                                           s, TrustAlgorithm.BETA, -1, 1.0,
+                                           null, null, null, null))
                                    .findFirst();
     }
 
@@ -45,7 +46,9 @@ public interface TrustScoreSource {
     default java.util.Optional<TrustScoreDetail> capabilityScoreDetail(final String actorId,
                                                                        final String capabilityTag) {
         return capabilityScore(actorId, capabilityTag).stream()
-                                                      .mapToObj(s -> new TrustScoreDetail(s, TrustAlgorithm.BETA, -1, 1.0, null))
+                                                      .mapToObj(s -> new TrustScoreDetail(
+                                                              s, TrustAlgorithm.BETA, -1, 1.0,
+                                                              null, null, null, null))
                                                       .findFirst();
     }
 
@@ -55,7 +58,9 @@ public interface TrustScoreSource {
     default java.util.Optional<TrustScoreDetail> dimensionScoreDetail(final String actorId,
                                                                       final String dimensionKey) {
         return dimensionScore(actorId, dimensionKey).stream()
-                                                    .mapToObj(s -> new TrustScoreDetail(s, TrustAlgorithm.BETA, -1, 1.0, null))
+                                                    .mapToObj(s -> new TrustScoreDetail(
+                                                            s, TrustAlgorithm.BETA, -1, 1.0,
+                                                            null, null, null, null))
                                                     .findFirst();
     }
 

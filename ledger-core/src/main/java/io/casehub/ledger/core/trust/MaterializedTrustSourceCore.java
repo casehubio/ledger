@@ -36,7 +36,7 @@ public class MaterializedTrustSourceCore implements TrustScoreSource {
                                      io.casehub.ledger.api.model.TrustAlgorithm.BETA,
                                      directCount,
                                      sufficiency,
-                                     null);
+                                     null, null, null, null);
                          });
     }
 

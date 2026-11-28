@@ -37,7 +37,7 @@ class MaterializedTrustSourceCoreDetailTest {
         assertThat(detail.get().algorithm()).isEqualTo(TrustAlgorithm.BETA);
         assertThat(detail.get().directAttestationCount()).isEqualTo(10);
         assertThat(detail.get().dataSufficiency()).isCloseTo(1.0, within(0.001));
-        assertThat(detail.get().mixingWeight()).isNull();
+        assertThat(detail.get().priorSource()).isNull();
     }
 
     @Test
