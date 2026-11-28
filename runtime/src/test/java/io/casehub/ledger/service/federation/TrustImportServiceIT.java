@@ -77,7 +77,8 @@ class TrustImportServiceIT {
         final Instant ts = Instant.now();
 
         trustRepo.upsert(actorId, ScoreType.GLOBAL, null, null, ActorType.AGENT,
-                0.50, 3, 1, 2.0, 1.0, 2, 1, ts);
+                0.50, 3, 1, 2.0, 1.0, 2, 1, ts,
+                    null, null, null);
 
         final var payload = payloadFor(actorId,
                 new GlobalScoreExport(8.0, 2.0, 0.80, 10, 9, 1, ts),
@@ -98,7 +99,8 @@ class TrustImportServiceIT {
         final Instant ts = Instant.now();
 
         trustRepo.upsert(existing, ScoreType.GLOBAL, null, null, ActorType.AGENT,
-                0.60, 5, 0, 3.0, 2.0, 5, 0, ts);
+                0.60, 5, 0, 3.0, 2.0, 5, 0, ts,
+                    null, null, null);
 
         final var existingExport = actorExport(existing,
                 new GlobalScoreExport(9.0, 1.0, 0.90, 10, 10, 0, ts), List.of(), List.of());

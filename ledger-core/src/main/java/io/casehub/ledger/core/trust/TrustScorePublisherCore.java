@@ -72,13 +72,10 @@ public class TrustScorePublisherCore {
             if (score.scoreType != ScoreType.GLOBAL) {
                 continue;
             }
-            ActorTrustScoreBase prev = previousSnapshot.get(score.actorId);
-            double prevTrust = prev != null ? prev.trustScore : 0.0;
-            double prevGlobal = prev != null ? prev.globalTrustScore : 0.0;
+            ActorTrustScoreBase prev      = previousSnapshot.get(score.actorId);
+            double              prevTrust = prev != null ? prev.trustScore : 0.0;
             if (Math.abs(score.trustScore - prevTrust) >= threshold) {
-                deltas.add(new TrustScoreDelta(
-                        score.actorId, prevTrust, score.trustScore,
-                        prevGlobal, score.globalTrustScore));
+                deltas.add(new TrustScoreDelta(score.actorId, prevTrust, score.trustScore));
             }
         }
         return deltas;

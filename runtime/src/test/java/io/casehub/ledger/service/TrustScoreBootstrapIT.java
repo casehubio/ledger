@@ -95,7 +95,8 @@ class TrustScoreBootstrapIT {
 
         // Pre-seed a trust score so actor is "existing"
         trustRepo.upsert(actorId, ScoreType.GLOBAL,
-                null, null, ActorType.AGENT, 0.60, 5, 0, 3.0, 2.0, 5, 0, Instant.now());
+                null, null, ActorType.AGENT, 0.60, 5, 0, 3.0, 2.0, 5, 0, Instant.now(),
+                    null, null, null);
 
         // Write a ledger entry so actor appears in byActor map
         LedgerTestFixtures.seedDecision(actorId, Instant.now(), null, repo, em);

@@ -92,8 +92,8 @@ class TrustScoreRoutingPublisherPublishTest {
     private static ActorTrustScoreBase score(final String actorId, final double trust, final double global) {
         final ActorTrustScoreBase s = new ActorTrustScoreBase();
         s.actorId = actorId;
+        s.scoreType = io.casehub.ledger.api.model.ScoreType.GLOBAL;
         s.trustScore = trust;
-        s.globalTrustScore = global;
         return s;
     }
 }

@@ -241,8 +241,14 @@
             <basic name="lastComputedAt">
                 <column name="last_computed_at"/>
             </basic>
-            <basic name="globalTrustScore">
-                <column name="global_trust_score"/>
+            <basic name="priorSource">
+                <column name="prior_source"/>
+            </basic>
+            <basic name="priorAlpha">
+                <column name="prior_alpha"/>
+            </basic>
+            <basic name="priorBeta">
+                <column name="prior_beta"/>
             </basic>
         </attributes>
     </mapped-superclass>

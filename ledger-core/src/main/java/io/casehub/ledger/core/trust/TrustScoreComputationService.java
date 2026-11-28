@@ -120,8 +120,8 @@ public class TrustScoreComputationService {
         }
     }
 
-    private void runEigenTrustPass(List<LedgerEntry> allEvents,
-                                   Map<UUID, List<LedgerAttestation>> attestationsByEntry) {
+    private Map<String, Double> runEigenTrustPass(List<LedgerEntry> allEvents,
+                                                  Map<UUID, List<LedgerAttestation>> attestationsByEntry) {
         Map<UUID, String> entryActorIndex = allEvents.stream()
                                                      .filter(e -> e.actorId != null)
                                                      .collect(Collectors.toMap(e -> e.id, e -> e.actorId));
@@ -142,12 +142,8 @@ public class TrustScoreComputationService {
         Map<UUID, Double> edgeWeights = EigenTrustEdgeWeights.compute(
                 allAttestations, decayFunction, relevanceMap, now);
 
-        Map<String, Double> globalScores = eigenTrustComputer.compute(
+        return eigenTrustComputer.compute(
                 allAttestations, entryActorIndex, preTrustedActors, edgeWeights);
-
-        for (Map.Entry<String, Double> entry : globalScores.entrySet()) {
-            trustRepo.updateGlobalTrustScore(entry.getKey(), entry.getValue());
-        }
     }
 
 }

@@ -21,7 +21,6 @@ class TrustScoreRoutingPublisherTest {
         final ActorTrustScoreBase s = new ActorTrustScoreBase();
         s.actorId = actorId;
         s.trustScore = trustScore;
-        s.globalTrustScore = globalScore;
         return s;
     }
 
@@ -39,7 +38,6 @@ class TrustScoreRoutingPublisherTest {
         assertThat(deltas).hasSize(2);
         assertThat(deltas).allSatisfy(d -> {
             assertThat(d.previousScore()).isEqualTo(0.0);
-            assertThat(d.previousGlobalScore()).isEqualTo(0.0);
         });
     }
 
@@ -101,8 +99,6 @@ class TrustScoreRoutingPublisherTest {
 
         assertThat(deltas).hasSize(1);
         final TrustScoreDelta d = deltas.get(0);
-        assertThat(d.previousGlobalScore()).isCloseTo(0.3, within(0.001));
-        assertThat(d.newGlobalScore()).isCloseTo(0.6, within(0.001));
     }
 
     // ── Robustness ────────────────────────────────────────────────────────────

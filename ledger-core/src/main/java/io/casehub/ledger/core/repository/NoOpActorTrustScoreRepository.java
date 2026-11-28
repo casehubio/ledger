@@ -59,11 +59,8 @@ public class NoOpActorTrustScoreRepository implements ActorTrustScoreRepository 
                        final int decisionCount, final int overturnedCount,
                        final double alpha, final double beta,
                        final int attestationPositive, final int attestationNegative,
-                       final Instant lastComputedAt) {
-    }
-
-    @Override
-    public void updateGlobalTrustScore(final String actorId, final double globalTrustScore) {
+                       final Instant lastComputedAt,
+                       final String priorSource, final Double priorAlpha, final Double priorBeta) {
     }
 
     @Override

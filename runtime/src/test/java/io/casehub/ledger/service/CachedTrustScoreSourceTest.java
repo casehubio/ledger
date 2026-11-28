@@ -202,8 +202,7 @@ class CachedTrustScoreSourceTest {
         @Override public Optional<ActorTrustScoreBase> findCapabilityDimension(final String a, final String c, final String d) { return Optional.empty(); }
         @Override public List<ActorTrustScoreBase> findCapabilityDimensions(final String a, final String c) { return List.of(); }
         @Override public List<ActorTrustScoreBase> findByActorIdAndScoreType(final String a, final ScoreType t) { return List.of(); }
-        @Override public void upsert(final String a, final ScoreType t, final String c, final String d, final ActorType at, final double ts, final int dc, final int oc, final double al, final double be, final int ap, final int an, final Instant lc) { }
-        @Override public void updateGlobalTrustScore(final String a, final double g) { }
+        @Override public void upsert(final String a, final ScoreType t, final String c, final String d, final ActorType at, final double ts, final int dc, final int oc, final double al, final double be, final int ap, final int an, final Instant lc, final String ps, final Double pa, final Double pb) { }
         @Override public List<ActorTrustScoreBase> findAllByLastComputedAtAfter(final Instant s) { return List.of(); }
     }
 }

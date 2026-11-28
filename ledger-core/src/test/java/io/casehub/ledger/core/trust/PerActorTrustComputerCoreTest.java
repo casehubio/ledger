@@ -51,7 +51,8 @@ class PerActorTrustComputerCoreTest {
         verify(trustRepo).upsert(eq("actor-1"), eq(ScoreType.GLOBAL),
                 any(), any(), eq(ActorType.AGENT), any(Double.class),
                 any(Integer.class), any(Integer.class), any(Double.class), any(Double.class),
-                any(Integer.class), any(Integer.class), any(Instant.class));
+                any(Integer.class), any(Integer.class), any(Instant.class),
+                any(), any(), any());
 
         verify(snapshotRepo).save(any(TrustScoreSnapshotBase.class));
     }

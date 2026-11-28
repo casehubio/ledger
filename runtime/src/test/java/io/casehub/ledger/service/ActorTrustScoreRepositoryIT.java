@@ -45,7 +45,8 @@ class ActorTrustScoreRepositoryIT {
     void capabilityReads_areIsolatedAcrossThreadsSharingRequestContext() throws Exception {
         final String actorId = "actor-parallel-" + System.nanoTime();
         repo.upsert(actorId, ScoreType.CAPABILITY, "security-review", null, ActorType.AGENT,
-                0.85, 5, 0, 3.0, 1.0, 5, 0, Instant.now());
+                0.85, 5, 0, 3.0, 1.0, 5, 0, Instant.now(),
+                    null, null, null);
         final var requestState = Arc.container().requestContext().getState();
         final var start = new CountDownLatch(1);
         try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -80,7 +81,8 @@ class ActorTrustScoreRepositoryIT {
     void findByActorId_returnsGlobalScore() {
         final String actorId = "actor-global-" + System.nanoTime();
         repo.upsert(actorId, ScoreType.GLOBAL, null, null, ActorType.AGENT,
-                0.75, 5, 1, 2.0, 1.0, 4, 1, Instant.now());
+                0.75, 5, 1, 2.0, 1.0, 4, 1, Instant.now(),
+                    null, null, null);
 
         final var result = repo.findByActorId(actorId);
 
@@ -96,7 +98,8 @@ class ActorTrustScoreRepositoryIT {
     void findByActorId_returnsEmpty_whenOnlyCapabilityRowExists() {
         final String actorId = "actor-cap-only-" + System.nanoTime();
         repo.upsert(actorId, ScoreType.CAPABILITY, "security-review", null, ActorType.AGENT,
-                0.85, 3, 0, 2.5, 1.0, 3, 0, Instant.now());
+                0.85, 3, 0, 2.5, 1.0, 3, 0, Instant.now(),
+                    null, null, null);
 
         // findByActorId is scoped to GLOBAL — must not return the CAPABILITY row
         assertThat(repo.findByActorId(actorId)).isEmpty();
@@ -109,9 +112,11 @@ class ActorTrustScoreRepositoryIT {
     void upsert_global_isIdempotent() {
         final String actorId = "actor-idem-" + System.nanoTime();
         repo.upsert(actorId, ScoreType.GLOBAL, null, null, ActorType.AGENT,
-                0.5, 1, 0, 1.5, 1.5, 1, 0, Instant.now());
+                0.5, 1, 0, 1.5, 1.5, 1, 0, Instant.now(),
+                    null, null, null);
         repo.upsert(actorId, ScoreType.GLOBAL, null, null, ActorType.AGENT,
-                0.8, 10, 2, 3.0, 1.0, 9, 1, Instant.now());
+                0.8, 10, 2, 3.0, 1.0, 9, 1, Instant.now(),
+                    null, null, null);
 
         final var all = repo.findAll();
         final long count = all.stream()
@@ -128,7 +133,8 @@ class ActorTrustScoreRepositoryIT {
     void findCapabilityScore_returnsCapabilityScore() {
         final String actorId = "actor-scoped-" + System.nanoTime();
         repo.upsert(actorId, ScoreType.CAPABILITY, "security-review", null, ActorType.AGENT,
-                0.85, 5, 0, 3.0, 1.0, 5, 0, Instant.now());
+                0.85, 5, 0, 3.0, 1.0, 5, 0, Instant.now(),
+                    null, null, null);
 
         final var result = repo.findCapabilityScore(actorId, "security-review");
 
@@ -142,7 +148,8 @@ class ActorTrustScoreRepositoryIT {
     void findCapabilityScore_returnsEmpty_whenKeyDiffers() {
         final String actorId = "actor-wrongkey-" + System.nanoTime();
         repo.upsert(actorId, ScoreType.CAPABILITY, "security-review", null, ActorType.AGENT,
-                0.85, 5, 0, 3.0, 1.0, 5, 0, Instant.now());
+                0.85, 5, 0, 3.0, 1.0, 5, 0, Instant.now(),
+                    null, null, null);
 
         assertThat(repo.findCapabilityScore(actorId, "architecture-review")).isEmpty();
     }
@@ -152,9 +159,11 @@ class ActorTrustScoreRepositoryIT {
     void findByActorIdAndScoreType_returnsAllCapabilityRows() {
         final String actorId = "actor-multi-" + System.nanoTime();
         repo.upsert(actorId, ScoreType.CAPABILITY, "security-review", null, ActorType.AGENT,
-                0.85, 5, 0, 3.0, 1.0, 5, 0, Instant.now());
+                0.85, 5, 0, 3.0, 1.0, 5, 0, Instant.now(),
+                    null, null, null);
         repo.upsert(actorId, ScoreType.CAPABILITY, "architecture-review", null, ActorType.AGENT,
-                0.60, 3, 1, 2.0, 1.5, 2, 1, Instant.now());
+                0.60, 3, 1, 2.0, 1.5, 2, 1, Instant.now(),
+                    null, null, null);
 
         final var results = repo.findByActorIdAndScoreType(actorId, ScoreType.CAPABILITY);
 
@@ -168,27 +177,15 @@ class ActorTrustScoreRepositoryIT {
     void upsert_capability_isIdempotent() {
         final String actorId = "actor-cap-idem-" + System.nanoTime();
         repo.upsert(actorId, ScoreType.CAPABILITY, "security-review", null, ActorType.AGENT,
-                0.5, 1, 0, 1.5, 1.5, 1, 0, Instant.now());
+                0.5, 1, 0, 1.5, 1.5, 1, 0, Instant.now(),
+                    null, null, null);
         repo.upsert(actorId, ScoreType.CAPABILITY, "security-review", null, ActorType.AGENT,
-                0.9, 10, 0, 5.0, 1.0, 10, 0, Instant.now());
+                0.9, 10, 0, 5.0, 1.0, 10, 0, Instant.now(),
+                    null, null, null);
 
         final var results = repo.findByActorIdAndScoreType(actorId, ScoreType.CAPABILITY);
         assertThat(results).hasSize(1);
         assertThat(results.get(0).trustScore).isEqualTo(0.9);
-    }
-
-    // ── updateGlobalTrustScore still works ────────────────────────────────────
-
-    @Test
-    @Transactional
-    void updateGlobalTrustScore_updatesExistingGlobalRow() {
-        final String actorId = "actor-eigentrust-" + System.nanoTime();
-        repo.upsert(actorId, ScoreType.GLOBAL, null, null, ActorType.AGENT,
-                0.75, 5, 0, 2.0, 1.0, 5, 0, Instant.now());
-
-        repo.updateGlobalTrustScore(actorId, 0.42);
-
-        assertThat(repo.findByActorId(actorId).get().globalTrustScore).isEqualTo(0.42);
     }
 
     // ── DIMENSION rows ────────────────────────────────────────────────────────
@@ -198,7 +195,8 @@ class ActorTrustScoreRepositoryIT {
     void upsert_dimension_storesDimensionRow() {
         final String actorId = "actor-dim-" + System.nanoTime();
         repo.upsert(actorId, ScoreType.DIMENSION, null, "thoroughness", ActorType.AGENT,
-                0.78, 5, 0, 0.0, 0.0, 4, 1, Instant.now());
+                0.78, 5, 0, 0.0, 0.0, 4, 1, Instant.now(),
+                    null, null, null);
 
         final var result = repo.findDimensionScore(actorId, "thoroughness");
 
@@ -213,9 +211,11 @@ class ActorTrustScoreRepositoryIT {
     void upsert_dimension_isIdempotent() {
         final String actorId = "actor-dim-idem-" + System.nanoTime();
         repo.upsert(actorId, ScoreType.DIMENSION, null, "thoroughness", ActorType.AGENT,
-                0.5, 2, 0, 0.0, 0.0, 2, 0, Instant.now());
+                0.5, 2, 0, 0.0, 0.0, 2, 0, Instant.now(),
+                    null, null, null);
         repo.upsert(actorId, ScoreType.DIMENSION, null, "thoroughness", ActorType.AGENT,
-                0.9, 10, 0, 0.0, 0.0, 10, 0, Instant.now());
+                0.9, 10, 0, 0.0, 0.0, 10, 0, Instant.now(),
+                    null, null, null);
 
         final var results = repo.findByActorIdAndScoreType(actorId, ScoreType.DIMENSION);
         assertThat(results).hasSize(1);
@@ -227,9 +227,11 @@ class ActorTrustScoreRepositoryIT {
     void findByActorIdAndScoreType_dimension_returnsAllDimensionRows() {
         final String actorId = "actor-dim-multi-" + System.nanoTime();
         repo.upsert(actorId, ScoreType.DIMENSION, null, "thoroughness", ActorType.AGENT,
-                0.8, 5, 0, 0.0, 0.0, 5, 0, Instant.now());
+                0.8, 5, 0, 0.0, 0.0, 5, 0, Instant.now(),
+                    null, null, null);
         repo.upsert(actorId, ScoreType.DIMENSION, null, "false-positive-rate", ActorType.AGENT,
-                0.1, 3, 2, 0.0, 0.0, 1, 2, Instant.now());
+                0.1, 3, 2, 0.0, 0.0, 1, 2, Instant.now(),
+                    null, null, null);
 
         final var results = repo.findByActorIdAndScoreType(actorId, ScoreType.DIMENSION);
 
@@ -243,9 +245,11 @@ class ActorTrustScoreRepositoryIT {
     void findByActorId_global_notAffectedByDimensionRows() {
         final String actorId = "actor-dim-isolation-" + System.nanoTime();
         repo.upsert(actorId, ScoreType.GLOBAL, null, null, ActorType.AGENT,
-                0.7, 5, 0, 2.5, 1.0, 5, 0, Instant.now());
+                0.7, 5, 0, 2.5, 1.0, 5, 0, Instant.now(),
+                    null, null, null);
         repo.upsert(actorId, ScoreType.DIMENSION, null, "thoroughness", ActorType.AGENT,
-                0.9, 3, 0, 0.0, 0.0, 3, 0, Instant.now());
+                0.9, 3, 0, 0.0, 0.0, 3, 0, Instant.now(),
+                    null, null, null);
 
         final var global = repo.findByActorId(actorId);
         assertThat(global).isPresent();
@@ -258,7 +262,8 @@ class ActorTrustScoreRepositoryIT {
     void findDimensionScore_wrongKey_returnsEmpty() {
         final String actorId = "actor-dim-wrongkey-" + System.nanoTime();
         repo.upsert(actorId, ScoreType.DIMENSION, null, "thoroughness", ActorType.AGENT,
-                0.8, 5, 0, 0.0, 0.0, 5, 0, Instant.now());
+                0.8, 5, 0, 0.0, 0.0, 5, 0, Instant.now(),
+                    null, null, null);
 
         assertThat(repo.findDimensionScore(actorId, "false-positive-rate")).isEmpty();
     }
@@ -270,7 +275,8 @@ class ActorTrustScoreRepositoryIT {
     void upsert_capabilityDimension_storesRow() {
         final String actorId = "actor-cd-" + System.nanoTime();
         repo.upsert(actorId, ScoreType.CAPABILITY_DIMENSION, "security-review", "thoroughness",
-                ActorType.AGENT, 0.88, 5, 0, 0.0, 0.0, 4, 1, Instant.now());
+                ActorType.AGENT, 0.88, 5, 0, 0.0, 0.0, 4, 1, Instant.now(),
+                    null, null, null);
 
         final var result = repo.findCapabilityDimension(actorId, "security-review", "thoroughness");
 
@@ -286,9 +292,11 @@ class ActorTrustScoreRepositoryIT {
     void upsert_capabilityDimension_isIdempotent() {
         final String actorId = "actor-cd-idem-" + System.nanoTime();
         repo.upsert(actorId, ScoreType.CAPABILITY_DIMENSION, "security-review", "thoroughness",
-                ActorType.AGENT, 0.5, 2, 0, 0.0, 0.0, 2, 0, Instant.now());
+                ActorType.AGENT, 0.5, 2, 0, 0.0, 0.0, 2, 0, Instant.now(),
+                    null, null, null);
         repo.upsert(actorId, ScoreType.CAPABILITY_DIMENSION, "security-review", "thoroughness",
-                ActorType.AGENT, 0.9, 10, 0, 0.0, 0.0, 10, 0, Instant.now());
+                ActorType.AGENT, 0.9, 10, 0, 0.0, 0.0, 10, 0, Instant.now(),
+                    null, null, null);
 
         final var results = repo.findByActorIdAndScoreType(actorId, ScoreType.CAPABILITY_DIMENSION);
         assertThat(results).hasSize(1);
@@ -300,7 +308,8 @@ class ActorTrustScoreRepositoryIT {
     void findCapabilityDimension_returnsEmpty_whenKeyMismatches() {
         final String actorId = "actor-cd-mismatch-" + System.nanoTime();
         repo.upsert(actorId, ScoreType.CAPABILITY_DIMENSION, "security-review", "thoroughness",
-                ActorType.AGENT, 0.8, 3, 0, 0.0, 0.0, 3, 0, Instant.now());
+                ActorType.AGENT, 0.8, 3, 0, 0.0, 0.0, 3, 0, Instant.now(),
+                    null, null, null);
 
         assertThat(repo.findCapabilityDimension(actorId, "architecture-review", "thoroughness"))
                 .isEmpty();
@@ -313,11 +322,14 @@ class ActorTrustScoreRepositoryIT {
     void findCapabilityDimensions_returnsAllForCapability() {
         final String actorId = "actor-cd-multi-" + System.nanoTime();
         repo.upsert(actorId, ScoreType.CAPABILITY_DIMENSION, "security-review", "thoroughness",
-                ActorType.AGENT, 0.9, 5, 0, 0.0, 0.0, 5, 0, Instant.now());
+                ActorType.AGENT, 0.9, 5, 0, 0.0, 0.0, 5, 0, Instant.now(),
+                    null, null, null);
         repo.upsert(actorId, ScoreType.CAPABILITY_DIMENSION, "security-review", "false-positive-rate",
-                ActorType.AGENT, 0.1, 3, 2, 0.0, 0.0, 1, 2, Instant.now());
+                ActorType.AGENT, 0.1, 3, 2, 0.0, 0.0, 1, 2, Instant.now(),
+                    null, null, null);
         repo.upsert(actorId, ScoreType.CAPABILITY_DIMENSION, "architecture-review", "thoroughness",
-                ActorType.AGENT, 0.6, 4, 0, 0.0, 0.0, 4, 0, Instant.now());
+                ActorType.AGENT, 0.6, 4, 0, 0.0, 0.0, 4, 0, Instant.now(),
+                    null, null, null);
 
         final var secResults = repo.findCapabilityDimensions(actorId, "security-review");
         assertThat(secResults).hasSize(2);
@@ -334,9 +346,11 @@ class ActorTrustScoreRepositoryIT {
     void findByActorId_global_notAffectedByCapabilityDimensionRows() {
         final String actorId = "actor-cd-global-iso-" + System.nanoTime();
         repo.upsert(actorId, ScoreType.GLOBAL, null, null, ActorType.AGENT,
-                0.7, 5, 0, 2.5, 1.0, 5, 0, Instant.now());
+                0.7, 5, 0, 2.5, 1.0, 5, 0, Instant.now(),
+                    null, null, null);
         repo.upsert(actorId, ScoreType.CAPABILITY_DIMENSION, "security-review", "thoroughness",
-                ActorType.AGENT, 0.9, 3, 0, 0.0, 0.0, 3, 0, Instant.now());
+                ActorType.AGENT, 0.9, 3, 0, 0.0, 0.0, 3, 0, Instant.now(),
+                    null, null, null);
 
         final var global = repo.findByActorId(actorId);
         assertThat(global).isPresent();

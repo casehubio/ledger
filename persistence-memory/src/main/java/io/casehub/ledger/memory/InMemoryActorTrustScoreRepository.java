@@ -1,20 +1,19 @@
 package io.casehub.ledger.memory;
 
+import io.casehub.ledger.api.model.ActorTrustScoreBase;
+import io.casehub.ledger.api.model.ScoreType;
+import io.casehub.ledger.api.spi.ActorTrustScoreRepository;
+import io.casehub.platform.api.identity.ActorType;
+import jakarta.annotation.Priority;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Alternative;
+
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-
-import jakarta.annotation.Priority;
-import jakarta.enterprise.context.ApplicationScoped;
-import jakarta.enterprise.inject.Alternative;
-
-import io.casehub.ledger.api.model.ScoreType;
-import io.casehub.ledger.api.model.ActorTrustScoreBase;
-import io.casehub.ledger.api.spi.ActorTrustScoreRepository;
-import io.casehub.platform.api.identity.ActorType;
 
 @Alternative
 @Priority(1)
@@ -76,40 +75,38 @@ public class InMemoryActorTrustScoreRepository implements ActorTrustScoreReposit
 
     @Override
     public void upsert(final String actorId, final ScoreType scoreType,
-            final String capabilityKey, final String dimensionKey,
-            final ActorType actorType, final double trustScore,
-            final int decisionCount, final int overturnedCount,
-            final double alpha, final double beta,
-            final int attestationPositive, final int attestationNegative,
-            final Instant lastComputedAt) {
+                       final String capabilityKey, final String dimensionKey,
+                       final ActorType actorType, final double trustScore,
+                       final int decisionCount, final int overturnedCount,
+                       final double alpha, final double beta,
+                       final int attestationPositive, final int attestationNegative,
+                       final Instant lastComputedAt,
+                       final String priorSource, final Double priorAlpha, final Double priorBeta) {
 
         final String k = key(actorId, scoreType, capabilityKey, dimensionKey);
         store.compute(k, (key, existing) -> {
             final ActorTrustScoreBase score = existing != null ? existing : new ActorTrustScoreBase();
             if (existing == null) {
-                score.id = UUID.randomUUID();
-                score.actorId = actorId;
-                score.scoreType = scoreType;
+                score.id            = UUID.randomUUID();
+                score.actorId       = actorId;
+                score.scoreType     = scoreType;
                 score.capabilityKey = capabilityKey;
-                score.dimensionKey = dimensionKey;
+                score.dimensionKey  = dimensionKey;
             }
-            score.actorType = actorType;
-            score.trustScore = trustScore;
-            score.alphaValue    = alpha;
-            score.betaValue     = beta;
-            score.decisionCount = decisionCount;
-            score.overturnedCount = overturnedCount;
+            score.actorType           = actorType;
+            score.trustScore          = trustScore;
+            score.alphaValue          = alpha;
+            score.betaValue           = beta;
+            score.decisionCount       = decisionCount;
+            score.overturnedCount     = overturnedCount;
             score.attestationPositive = attestationPositive;
             score.attestationNegative = attestationNegative;
-            score.lastComputedAt = lastComputedAt;
+            score.lastComputedAt      = lastComputedAt;
+            score.priorSource         = priorSource;
+            score.priorAlpha          = priorAlpha;
+            score.priorBeta           = priorBeta;
             return score;
         });
-    }
-
-    @Override
-    public void updateGlobalTrustScore(final String actorId, final double globalTrustScore) {
-        store.computeIfPresent(key(actorId, ScoreType.GLOBAL, null, null),
-                (k, score) -> { score.globalTrustScore = globalTrustScore; return score; });
     }
 
     @Override

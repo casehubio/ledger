@@ -30,17 +30,23 @@ public class PerActorTrustComputerCore {
     }
 
     public List<ActorTrustScoreBase> computeForActor(String actorId,
-                                                      List<LedgerEntry> decisions,
-                                                      Map<UUID, List<LedgerAttestation>> attestationsByEntry,
-                                                      Instant now) {
+                                                     List<LedgerEntry> decisions,
+                                                     Map<UUID, List<LedgerAttestation>> attestationsByEntry,
+                                                     Instant now) {return computeForActor(actorId, decisions, attestationsByEntry, now, BetaPrior.UNINFORMED);}
+
+    public List<ActorTrustScoreBase> computeForActor(String actorId,
+                                                     List<LedgerEntry> decisions,
+                                                     Map<UUID, List<LedgerAttestation>> attestationsByEntry,
+                                                     Instant now,
+                                                     BetaPrior globalPrior) {
         ActorType actorType = decisions.stream()
-                .map(e -> e.actorType)
-                .filter(t -> t != null)
-                .findFirst()
-                .orElse(ActorType.HUMAN);
+                                       .map(e -> e.actorType)
+                                       .filter(t -> t != null)
+                                       .findFirst()
+                                       .orElse(ActorType.HUMAN);
 
         TrustScoreCalculator.ComputedScores computed =
-                calculator.computeAll(decisions, attestationsByEntry, now);
+                calculator.computeAll(decisions, attestationsByEntry, now, globalPrior);
 
         List<ActorTrustScoreBase> results = new ArrayList<>();
 
@@ -48,61 +54,73 @@ public class PerActorTrustComputerCore {
                 computed.capabilityScores().entrySet()) {
             TrustScoreComputer.ActorScore score = entry.getValue();
             double previous = trustRepo.findCapabilityScore(actorId, entry.getKey())
-                    .map(s -> s.trustScore).orElse(0.0);
+                                       .map(s -> s.trustScore).orElse(0.0);
             trustRepo.upsert(actorId, ScoreType.CAPABILITY,
-                    entry.getKey(), null, actorType, score.trustScore(),
-                    score.decisionCount(), score.overturnedCount(),
-                    score.alpha(), score.beta(),
-                    score.attestationPositive(), score.attestationNegative(), now);
+                             entry.getKey(), null, actorType, score.trustScore(),
+                             score.decisionCount(), score.overturnedCount(),
+                             score.alpha(), score.beta(),
+                             score.attestationPositive(), score.attestationNegative(), now,
+                             null, null, null);
             snapshotRepo.save(new TrustScoreSnapshotBase(actorId, ScoreType.CAPABILITY,
-                    entry.getKey(), null, score.trustScore(), previous, now));
+                                                         entry.getKey(), null, score.trustScore(), previous, now));
             results.add(buildScore(actorId, ScoreType.CAPABILITY,
-                    entry.getKey(), null, actorType, score, now));
+                                   entry.getKey(), null, actorType, score, now));
         }
 
         for (Map.Entry<String, Double> entry : computed.dimensionScores().entrySet()) {
             double previousDim = trustRepo.findDimensionScore(actorId, entry.getKey())
-                    .map(s -> s.trustScore).orElse(0.0);
+                                          .map(s -> s.trustScore).orElse(0.0);
             trustRepo.upsert(actorId, ScoreType.DIMENSION,
-                    null, entry.getKey(), actorType, entry.getValue(),
-                    0, 0, 0.0, 0.0, 0, 0, now);
+                             null, entry.getKey(), actorType, entry.getValue(),
+                             0, 0, 0.0, 0.0, 0, 0, now,
+                             null, null, null);
             snapshotRepo.save(new TrustScoreSnapshotBase(actorId, ScoreType.DIMENSION,
-                    null, entry.getKey(), entry.getValue(), previousDim, now));
+                                                         null, entry.getKey(), entry.getValue(), previousDim, now));
             results.add(buildDimensionScore(actorId, null, entry.getKey(),
-                    actorType, entry.getValue(), now));
+                                            actorType, entry.getValue(), now));
         }
 
         for (Map.Entry<String, Map<String, Double>> capEntry :
                 computed.capabilityDimensionScores().entrySet()) {
             for (Map.Entry<String, Double> dimEntry : capEntry.getValue().entrySet()) {
                 double previousCapDim = trustRepo.findCapabilityDimension(
-                        actorId, capEntry.getKey(), dimEntry.getKey())
-                        .map(s -> s.trustScore).orElse(0.0);
+                                                         actorId, capEntry.getKey(), dimEntry.getKey())
+                                                 .map(s -> s.trustScore).orElse(0.0);
                 trustRepo.upsert(actorId, ScoreType.CAPABILITY_DIMENSION,
-                        capEntry.getKey(), dimEntry.getKey(), actorType, dimEntry.getValue(),
-                        0, 0, 0.0, 0.0, 0, 0, now);
+                                 capEntry.getKey(), dimEntry.getKey(), actorType, dimEntry.getValue(),
+                                 0, 0, 0.0, 0.0, 0, 0, now,
+                                 null, null, null);
                 snapshotRepo.save(new TrustScoreSnapshotBase(actorId, ScoreType.CAPABILITY_DIMENSION,
-                        capEntry.getKey(), dimEntry.getKey(), dimEntry.getValue(), previousCapDim, now));
+                                                             capEntry.getKey(), dimEntry.getKey(), dimEntry.getValue(), previousCapDim, now));
                 results.add(buildDimensionScore(actorId, capEntry.getKey(), dimEntry.getKey(),
-                        actorType, dimEntry.getValue(), now));
+                                                actorType, dimEntry.getValue(), now));
             }
         }
 
         TrustScoreComputer.ActorScore global = computed.globalScore();
         double previousGlobal = trustRepo.findByActorId(actorId)
-                .map(s -> s.trustScore).orElse(0.0);
+                                         .map(s -> s.trustScore).orElse(0.0);
+
+        BetaPrior applied = computed.appliedGlobalPrior();
+        String pSource = applied != null && !applied.equals(BetaPrior.UNINFORMED)
+                         ? "EIGENTRUST_NETWORK" : (applied != null ? "UNINFORMED" : null);
+        Double pAlpha = applied != null ? applied.alpha() : null;
+        Double pBeta  = applied != null ? applied.beta() : null;
+
         trustRepo.upsert(actorId, ScoreType.GLOBAL, null, null,
-                actorType, global.trustScore(),
-                global.decisionCount(), global.overturnedCount(),
-                global.alpha(), global.beta(),
-                global.attestationPositive(), global.attestationNegative(), now);
+                         actorType, global.trustScore(),
+                         global.decisionCount(), global.overturnedCount(),
+                         global.alpha(), global.beta(),
+                         global.attestationPositive(), global.attestationNegative(), now,
+                         pSource, pAlpha, pBeta);
         snapshotRepo.save(new TrustScoreSnapshotBase(actorId, ScoreType.GLOBAL,
-                null, null, global.trustScore(), previousGlobal, now));
+                                                     null, null, global.trustScore(), previousGlobal, now));
         results.add(buildScore(actorId, ScoreType.GLOBAL,
-                null, null, actorType, global, now));
+                               null, null, actorType, global, now));
 
         return results;
     }
+
 
     private static ActorTrustScoreBase buildScore(String actorId,
                                                    ScoreType scoreType,

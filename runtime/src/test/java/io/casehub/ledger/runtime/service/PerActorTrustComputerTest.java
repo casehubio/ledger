@@ -365,7 +365,8 @@ class PerActorTrustComputerTest {
                            int decisionCount, int overturnedCount,
                            double alpha, double beta,
                            int attestationPositive, int attestationNegative,
-                           Instant lastComputedAt) {
+                           Instant lastComputedAt,
+                                      String priorSource, Double priorAlpha, Double priorBeta) {
             final String k = key(actorId, scoreType, capabilityKey, dimensionKey);
             store.compute(k, (key, existing) -> {
                 final ActorTrustScoreBase score = existing != null ? existing : new ActorTrustScoreBase();
@@ -387,12 +388,6 @@ class PerActorTrustComputerTest {
                 score.lastComputedAt = lastComputedAt;
                 return score;
             });
-        }
-
-        @Override
-        public void updateGlobalTrustScore(String actorId, double globalTrustScore) {
-            store.computeIfPresent(key(actorId, ScoreType.GLOBAL, null, null),
-                    (k, score) -> { score.globalTrustScore = globalTrustScore; return score; });
         }
 
         @Override

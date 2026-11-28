@@ -43,23 +43,13 @@ public interface ActorTrustScoreRepository {
      */
     List<ActorTrustScoreBase> findByActorIdAndScoreType(String actorId, ScoreType scoreType);
 
-    /**
-     * Upsert (insert or update) a trust score for the given actor and scope.
-     *
-     * @param capabilityKey the capability tag, or null for GLOBAL and DIMENSION rows
-     * @param dimensionKey  the dimension name, or null for GLOBAL and CAPABILITY rows
-     */
     void upsert(String actorId, ScoreType scoreType,
-            String capabilityKey, String dimensionKey,
-            ActorType actorType, double trustScore,
-            int decisionCount, int overturnedCount, double alpha, double beta,
-            int attestationPositive, int attestationNegative,
-            Instant lastComputedAt);
-
-    /**
-     * Update the EigenTrust global trust score for an actor's GLOBAL row.
-     */
-    void updateGlobalTrustScore(String actorId, double globalTrustScore);
+                String capabilityKey, String dimensionKey,
+                ActorType actorType, double trustScore,
+                int decisionCount, int overturnedCount, double alpha, double beta,
+                int attestationPositive, int attestationNegative,
+                Instant lastComputedAt,
+                String priorSource, Double priorAlpha, Double priorBeta);
 
     /**
      * Return all computed trust scores across all actors and score types.

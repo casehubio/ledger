@@ -21,5 +21,7 @@ public class ActorTrustScoreBase {
     public int attestationPositive;
     public int attestationNegative;
     public Instant lastComputedAt;
-    public double globalTrustScore;
+    public String priorSource;
+    public Double priorAlpha;
+    public Double priorBeta;
 }

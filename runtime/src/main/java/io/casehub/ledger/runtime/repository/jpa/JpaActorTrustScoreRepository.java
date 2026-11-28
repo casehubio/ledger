@@ -108,50 +108,58 @@ public class JpaActorTrustScoreRepository implements ActorTrustScoreRepository {
     @Override
     @Transactional
     public void upsert(final String actorId, final ScoreType scoreType,
-            final String capabilityKey, final String dimensionKey,
-            final ActorType actorType, final double trustScore,
-            final int decisionCount, final int overturnedCount,
-            final double alpha, final double beta,
-            final int attestationPositive, final int attestationNegative,
-            final Instant lastComputedAt) {
+                       final String capabilityKey, final String dimensionKey,
+                       final ActorType actorType, final double trustScore,
+                       final int decisionCount, final int overturnedCount,
+                       final double alpha, final double beta,
+                       final int attestationPositive, final int attestationNegative,
+                       final Instant lastComputedAt,
+                       final String priorSource, final Double priorAlpha, final Double priorBeta) {
 
         ActorTrustScore existing = findExisting(actorId, scoreType, capabilityKey, dimensionKey);
         if (existing == null) {
             ActorTrustScore score = new ActorTrustScore();
-            score.id = UUID.randomUUID();
-            score.actorId = actorId;
-            score.scoreType = scoreType;
-            score.capabilityKey = capabilityKey;
-            score.dimensionKey = dimensionKey;
-            score.actorType = actorType;
-            score.trustScore = trustScore;
-            score.alphaValue    = alpha;
-            score.betaValue     = beta;
-            score.decisionCount = decisionCount;
-            score.overturnedCount = overturnedCount;
+            score.id                  = UUID.randomUUID();
+            score.actorId             = actorId;
+            score.scoreType           = scoreType;
+            score.capabilityKey       = capabilityKey;
+            score.dimensionKey        = dimensionKey;
+            score.actorType           = actorType;
+            score.trustScore          = trustScore;
+            score.alphaValue          = alpha;
+            score.betaValue           = beta;
+            score.decisionCount       = decisionCount;
+            score.overturnedCount     = overturnedCount;
             score.attestationPositive = attestationPositive;
             score.attestationNegative = attestationNegative;
-            score.lastComputedAt = lastComputedAt;
+            score.lastComputedAt      = lastComputedAt;
+            score.priorSource         = priorSource;
+            score.priorAlpha          = priorAlpha;
+            score.priorBeta           = priorBeta;
             em.persist(score);
         } else {
             em.createQuery("UPDATE ActorTrustScore s SET " +
-                    "s.actorType = :actorType, s.trustScore = :trustScore, " +
-                    "s.alphaValue = :alpha, s.betaValue = :beta, " +
-                    "s.decisionCount = :decisionCount, s.overturnedCount = :overturnedCount, " +
-                    "s.attestationPositive = :posAtt, s.attestationNegative = :negAtt, " +
-                    "s.lastComputedAt = :lastComputedAt " +
-                    "WHERE s.id = :id")
-                .setParameter("actorType", actorType)
-                .setParameter("trustScore", trustScore)
-                .setParameter("alpha", alpha)
-                .setParameter("beta", beta)
-                .setParameter("decisionCount", decisionCount)
-                .setParameter("overturnedCount", overturnedCount)
-                .setParameter("posAtt", attestationPositive)
-                .setParameter("negAtt", attestationNegative)
-                .setParameter("lastComputedAt", lastComputedAt)
-                .setParameter("id", existing.id)
-                .executeUpdate();
+                           "s.actorType = :actorType, s.trustScore = :trustScore, " +
+                           "s.alphaValue = :alpha, s.betaValue = :beta, " +
+                           "s.decisionCount = :decisionCount, s.overturnedCount = :overturnedCount, " +
+                           "s.attestationPositive = :posAtt, s.attestationNegative = :negAtt, " +
+                           "s.lastComputedAt = :lastComputedAt, " +
+                           "s.priorSource = :priorSource, s.priorAlpha = :priorAlpha, s.priorBeta = :priorBeta " +
+                           "WHERE s.id = :id")
+              .setParameter("actorType", actorType)
+              .setParameter("trustScore", trustScore)
+              .setParameter("alpha", alpha)
+              .setParameter("beta", beta)
+              .setParameter("decisionCount", decisionCount)
+              .setParameter("overturnedCount", overturnedCount)
+              .setParameter("posAtt", attestationPositive)
+              .setParameter("negAtt", attestationNegative)
+              .setParameter("lastComputedAt", lastComputedAt)
+              .setParameter("priorSource", priorSource)
+              .setParameter("priorAlpha", priorAlpha)
+              .setParameter("priorBeta", priorBeta)
+              .setParameter("id", existing.id)
+              .executeUpdate();
             em.detach(existing);
         }
     }
@@ -164,18 +172,6 @@ public class JpaActorTrustScoreRepository implements ActorTrustScoreRepository {
             case DIMENSION -> (ActorTrustScore) findDimensionScore(actorId, dimensionKey).orElse(null);
             case CAPABILITY_DIMENSION -> (ActorTrustScore) findCapabilityDimension(actorId, capabilityKey, dimensionKey).orElse(null);
         };
-    }
-
-    @Override
-    @Transactional
-    public void updateGlobalTrustScore(final String actorId, final double globalTrustScore) {
-        findByActorId(actorId).ifPresent(score -> {
-            em.createQuery("UPDATE ActorTrustScore s SET s.globalTrustScore = :gts WHERE s.id = :id")
-                .setParameter("gts", globalTrustScore)
-                .setParameter("id", score.id)
-                .executeUpdate();
-            em.detach(score);
-        });
     }
 
     @Override

@@ -75,16 +75,6 @@ class InMemoryActorTrustScoreRepositoryTest {
     }
 
     @Test
-    void updateGlobalTrustScore_updatesField() {
-        String actorId = "actor-" + UUID.randomUUID();
-        upsert(actorId, ScoreType.GLOBAL, null, null, 0.5);
-
-        repo.updateGlobalTrustScore(actorId, 0.99);
-
-        assertThat(repo.findByActorId(actorId).get().globalTrustScore).isEqualTo(0.99);
-    }
-
-    @Test
     void findCapabilityDimensions_returnsAllForCapability() {
         String actorId = "actor-" + UUID.randomUUID();
         upsert(actorId, ScoreType.CAPABILITY_DIMENSION, "review", "accuracy", 0.8);
@@ -131,6 +121,7 @@ class InMemoryActorTrustScoreRepositoryTest {
     private void upsertAt(String actorId, ScoreType type, String cap, String dim,
             double score, Instant at) {
         repo.upsert(actorId, type, cap, dim, ActorType.AGENT,
-                score, 10, 1, 9.0, 2.0, 8, 2, at);
+                score, 10, 1, 9.0, 2.0, 8, 2, at,
+                    null, null, null);
     }
 }

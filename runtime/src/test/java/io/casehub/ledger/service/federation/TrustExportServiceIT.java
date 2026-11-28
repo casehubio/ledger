@@ -44,9 +44,11 @@ class TrustExportServiceIT {
         final Instant now = Instant.now();
 
         trustRepo.upsert(high, ScoreType.GLOBAL, null, null, ActorType.AGENT,
-                0.85, 10, 1, 8.0, 2.0, 9, 1, now);
+                0.85, 10, 1, 8.0, 2.0, 9, 1, now,
+                    null, null, null);
         trustRepo.upsert(low, ScoreType.GLOBAL, null, null, ActorType.AGENT,
-                0.30, 5, 3, 2.0, 3.0, 2, 3, now);
+                0.30, 5, 3, 2.0, 3.0, 2, 3, now,
+                    null, null, null);
 
         final var payload = exportService.exportAll(0.5);
 
@@ -62,9 +64,11 @@ class TrustExportServiceIT {
         final Instant now = Instant.now();
 
         trustRepo.upsert(a, ScoreType.GLOBAL, null, null, ActorType.AGENT,
-                0.1, 2, 1, 1.0, 2.0, 1, 1, now);
+                0.1, 2, 1, 1.0, 2.0, 1, 1, now,
+                    null, null, null);
         trustRepo.upsert(b, ScoreType.GLOBAL, null, null, ActorType.HUMAN,
-                0.9, 8, 0, 7.0, 1.0, 8, 0, now);
+                0.9, 8, 0, 7.0, 1.0, 8, 0, now,
+                    null, null, null);
 
         final var payload = exportService.exportAll(0.0);
 
@@ -78,7 +82,8 @@ class TrustExportServiceIT {
         final Instant now = Instant.now();
 
         trustRepo.upsert(capOnly, ScoreType.CAPABILITY, "security-review", null, ActorType.AGENT,
-                0.9, 5, 0, 4.0, 1.0, 5, 0, now);
+                0.9, 5, 0, 4.0, 1.0, 5, 0, now,
+                    null, null, null);
 
         final var payload = exportService.exportAll(0.0);
 
@@ -94,11 +99,14 @@ class TrustExportServiceIT {
         final Instant now = Instant.now();
 
         trustRepo.upsert(actorId, ScoreType.GLOBAL, null, null, ActorType.AGENT,
-                0.80, 10, 1, 8.0, 2.0, 9, 1, now);
+                0.80, 10, 1, 8.0, 2.0, 9, 1, now,
+                    null, null, null);
         trustRepo.upsert(actorId, ScoreType.CAPABILITY, "security-review", null, ActorType.AGENT,
-                0.90, 6, 0, 5.0, 1.0, 6, 0, now);
+                0.90, 6, 0, 5.0, 1.0, 6, 0, now,
+                    null, null, null);
         trustRepo.upsert(actorId, ScoreType.DIMENSION, null, "thoroughness", ActorType.AGENT,
-                0.75, 6, 0, 0.0, 0.0, 5, 1, now);
+                0.75, 6, 0, 0.0, 0.0, 5, 1, now,
+                    null, null, null);
 
         final var result = exportService.exportActor(actorId);
 
@@ -140,9 +148,11 @@ class TrustExportServiceIT {
         final String stable  = "export-delta-old-"  + System.nanoTime();
 
         trustRepo.upsert(stable, ScoreType.GLOBAL, null, null, ActorType.AGENT,
-                0.7, 5, 0, 4.0, 1.0, 5, 0, since.minusSeconds(10));
+                0.7, 5, 0, 4.0, 1.0, 5, 0, since.minusSeconds(10),
+                    null, null, null);
         trustRepo.upsert(changed, ScoreType.GLOBAL, null, null, ActorType.AGENT,
-                0.8, 8, 1, 6.0, 2.0, 7, 1, since.plusSeconds(10));
+                0.8, 8, 1, 6.0, 2.0, 7, 1, since.plusSeconds(10),
+                    null, null, null);
 
         final var payload = exportService.exportDelta(since);
 
@@ -158,7 +168,8 @@ class TrustExportServiceIT {
         final Instant now = Instant.now();
 
         trustRepo.upsert(actorId, ScoreType.GLOBAL, null, null, ActorType.AGENT,
-                0.7, 5, 0, 4.0, 1.0, 5, 0, now);
+                0.7, 5, 0, 4.0, 1.0, 5, 0, now,
+                    null, null, null);
 
         final var payload = exportService.exportDelta(since);
 
@@ -185,11 +196,13 @@ class TrustExportServiceIT {
 
         // Seed a GLOBAL row (required for exportAll threshold check)
         trustRepo.upsert(actorId, ScoreType.GLOBAL, null, null,
-                ActorType.AGENT, 0.8, 5, 0, 3.0, 1.0, 5, 0, now);
+                ActorType.AGENT, 0.8, 5, 0, 3.0, 1.0, 5, 0, now,
+                    null, null, null);
         // Seed a CAPABILITY_DIMENSION row
         trustRepo.upsert(actorId, ScoreType.CAPABILITY_DIMENSION,
                 "security-review", "thoroughness",
-                ActorType.AGENT, 0.9, 3, 0, 0.0, 0.0, 3, 0, now);
+                ActorType.AGENT, 0.9, 3, 0, 0.0, 0.0, 3, 0, now,
+                    null, null, null);
 
         final var payload = exportService.exportAll(0.0);
 

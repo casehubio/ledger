@@ -174,7 +174,7 @@ public class TrustScoreJob {
         }
     }
 
-    private void runEigenTrustPass(
+    private Map<String, Double> runEigenTrustPass(
             final List<LedgerEntry> allEvents,
             final Map<UUID, List<LedgerAttestation>> attestationsByEntry) {
         final Map<UUID, String> entryActorIndex = allEvents.stream()
@@ -200,12 +200,8 @@ public class TrustScoreJob {
         final EigenTrustComputer eigenTrust = new EigenTrustComputer(
                 config.trustScore().eigentrust().alpha());
 
-        final Map<String, Double> globalScores = eigenTrust.compute(
+        return eigenTrust.compute(
                 allAttestations, entryActorIndex, preTrustedActors, edgeWeights);
-
-        for (final Map.Entry<String, Double> entry : globalScores.entrySet()) {
-            trustRepo.updateGlobalTrustScore(entry.getKey(), entry.getValue());
-        }
     }
 
 }

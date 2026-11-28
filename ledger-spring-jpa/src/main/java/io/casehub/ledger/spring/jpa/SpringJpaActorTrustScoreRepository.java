@@ -91,25 +91,29 @@ public class SpringJpaActorTrustScoreRepository implements ActorTrustScoreReposi
                        int decisionCount, int overturnedCount,
                        double alpha, double beta,
                        int attestationPositive, int attestationNegative,
-                       Instant lastComputedAt) {
+                       Instant lastComputedAt,
+                       String priorSource, Double priorAlpha, Double priorBeta) {
         ActorTrustScore score = findExisting(actorId, scoreType, capabilityKey, dimensionKey);
         if (score == null) {
-            score = new ActorTrustScore();
-            score.id = UUID.randomUUID();
-            score.actorId = actorId;
-            score.scoreType = scoreType;
+            score               = new ActorTrustScore();
+            score.id            = UUID.randomUUID();
+            score.actorId       = actorId;
+            score.scoreType     = scoreType;
             score.capabilityKey = capabilityKey;
-            score.dimensionKey = dimensionKey;
+            score.dimensionKey  = dimensionKey;
         }
-        score.actorType = actorType;
-        score.trustScore = trustScore;
-        score.alphaValue = alpha;
-        score.betaValue = beta;
-        score.decisionCount = decisionCount;
-        score.overturnedCount = overturnedCount;
+        score.actorType           = actorType;
+        score.trustScore          = trustScore;
+        score.alphaValue          = alpha;
+        score.betaValue           = beta;
+        score.decisionCount       = decisionCount;
+        score.overturnedCount     = overturnedCount;
         score.attestationPositive = attestationPositive;
         score.attestationNegative = attestationNegative;
-        score.lastComputedAt = lastComputedAt;
+        score.lastComputedAt      = lastComputedAt;
+        score.priorSource         = priorSource;
+        score.priorAlpha          = priorAlpha;
+        score.priorBeta           = priorBeta;
         em.merge(score);
     }
 
@@ -121,15 +125,6 @@ public class SpringJpaActorTrustScoreRepository implements ActorTrustScoreReposi
             case DIMENSION -> (ActorTrustScore) findDimensionScore(actorId, dimensionKey).orElse(null);
             case CAPABILITY_DIMENSION -> (ActorTrustScore) findCapabilityDimension(actorId, capabilityKey, dimensionKey).orElse(null);
         };
-    }
-
-    @Override
-    @Transactional
-    public void updateGlobalTrustScore(String actorId, double globalTrustScore) {
-        findByActorId(actorId).ifPresent(score -> {
-            score.globalTrustScore = globalTrustScore;
-            em.merge(score);
-        });
     }
 
     @Override

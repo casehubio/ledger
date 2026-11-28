@@ -4,10 +4,11 @@ import io.casehub.ledger.api.model.ActorTrustScoreBase;
 import io.casehub.ledger.api.model.LedgerAttestation;
 import io.casehub.ledger.api.model.LedgerEntry;
 import io.casehub.ledger.api.spi.ActorTrustScoreRepository;
-import io.casehub.ledger.api.spi.TrustScoreSnapshotRepository;
 import io.casehub.ledger.api.spi.AttestorCredibilityPolicy;
+import io.casehub.ledger.api.spi.TrustScoreSnapshotRepository;
 import io.casehub.ledger.core.trust.DecayFunction;
 import io.casehub.ledger.core.trust.GlobalScoreStrategy;
+import io.casehub.ledger.core.trust.BetaPrior;
 import io.casehub.ledger.core.trust.PerActorTrustComputerCore;
 import io.casehub.ledger.core.trust.RelevanceComposer;
 import io.casehub.ledger.core.trust.TrustScoreCalculator;
@@ -48,4 +49,13 @@ class PerActorTrustComputer {
                                               Instant now) {
         return core.computeForActor(actorId, decisions, attestationsByEntry, now);
     }
+
+    List<ActorTrustScoreBase> computeForActor(String actorId,
+                                              List<LedgerEntry> decisions,
+                                              Map<UUID, List<LedgerAttestation>> attestationsByEntry,
+                                              Instant now,
+                                              BetaPrior globalPrior) {
+        return core.computeForActor(actorId, decisions, attestationsByEntry, now, globalPrior);
+    }
+
 }

@@ -2,6 +2,7 @@ package io.casehub.ledger.runtime.service.routing;
 
 import io.casehub.ledger.api.model.ActorTrustScoreBase;
 import io.casehub.ledger.core.event.TrustScoreComputedAt;
+import io.casehub.ledger.api.model.ScoreType;
 import io.casehub.ledger.core.event.TrustScoreDelta;
 import io.casehub.ledger.core.event.TrustScoreDeltaPayload;
 import io.casehub.ledger.core.event.TrustScoreFullPayload;
@@ -143,16 +144,15 @@ public class TrustScoreRoutingPublisher implements io.casehub.ledger.core.event.
             List<ActorTrustScoreBase> current,
             Map<String, ActorTrustScoreBase> previousSnapshot,
             double threshold) {
-
         List<TrustScoreDelta> deltas = new ArrayList<>();
         for (ActorTrustScoreBase score : current) {
-            ActorTrustScoreBase prev       = previousSnapshot.get(score.actorId);
-            double              prevTrust  = prev != null ? prev.trustScore : 0.0;
-            double              prevGlobal = prev != null ? prev.globalTrustScore : 0.0;
+            if (score.scoreType != ScoreType.GLOBAL) {
+                continue;
+            }
+            ActorTrustScoreBase prev      = previousSnapshot.get(score.actorId);
+            double              prevTrust = prev != null ? prev.trustScore : 0.0;
             if (Math.abs(score.trustScore - prevTrust) >= threshold) {
-                deltas.add(new TrustScoreDelta(
-                        score.actorId, prevTrust, score.trustScore,
-                        prevGlobal, score.globalTrustScore));
+                deltas.add(new TrustScoreDelta(score.actorId, prevTrust, score.trustScore));
             }
         }
         return deltas;

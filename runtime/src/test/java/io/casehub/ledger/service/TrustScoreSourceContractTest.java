@@ -85,22 +85,26 @@ class TrustScoreSourceContractTest {
             repo.upsert(ACTOR, ScoreType.CAPABILITY, e.getKey(), null, ActorType.AGENT,
                     e.getValue().trustScore(), e.getValue().decisionCount(), e.getValue().overturnedCount(),
                     e.getValue().alpha(), e.getValue().beta(),
-                    e.getValue().attestationPositive(), e.getValue().attestationNegative(), NOW);
+                    e.getValue().attestationPositive(), e.getValue().attestationNegative(), NOW,
+                    null, null, null);
         }
         for (final var e : computed_scores.dimensionScores().entrySet()) {
             repo.upsert(ACTOR, ScoreType.DIMENSION, null, e.getKey(), ActorType.AGENT,
-                    e.getValue(), 0, 0, 0.0, 0.0, 0, 0, NOW);
+                    e.getValue(), 0, 0, 0.0, 0.0, 0, 0, NOW,
+                    null, null, null);
         }
         for (final var capEntry : computed_scores.capabilityDimensionScores().entrySet()) {
             for (final var dimEntry : capEntry.getValue().entrySet()) {
                 repo.upsert(ACTOR, ScoreType.CAPABILITY_DIMENSION, capEntry.getKey(), dimEntry.getKey(),
-                        ActorType.AGENT, dimEntry.getValue(), 0, 0, 0.0, 0.0, 0, 0, NOW);
+                        ActorType.AGENT, dimEntry.getValue(), 0, 0, 0.0, 0.0, 0, 0, NOW,
+                    null, null, null);
             }
         }
         final var gs = computed_scores.globalScore();
         repo.upsert(ACTOR, ScoreType.GLOBAL, null, null, ActorType.AGENT,
                 gs.trustScore(), gs.decisionCount(), gs.overturnedCount(),
-                gs.alpha(), gs.beta(), gs.attestationPositive(), gs.attestationNegative(), NOW);
+                gs.alpha(), gs.beta(), gs.attestationPositive(), gs.attestationNegative(), NOW,
+                    null, null, null);
         final MaterializedTrustScoreSource materialized = new MaterializedTrustScoreSource(repo);
 
         // --- Cached ---
@@ -188,7 +192,8 @@ class TrustScoreSourceContractTest {
         final var gs = scores.globalScore();
         repo.upsert(unattestedActor, ScoreType.GLOBAL, null, null, ActorType.AGENT,
                 gs.trustScore(), gs.decisionCount(), gs.overturnedCount(),
-                gs.alpha(), gs.beta(), gs.attestationPositive(), gs.attestationNegative(), NOW);
+                gs.alpha(), gs.beta(), gs.attestationPositive(), gs.attestationNegative(), NOW,
+                    null, null, null);
         final MaterializedTrustScoreSource materialized = new MaterializedTrustScoreSource(repo);
 
         // Cached
@@ -332,7 +337,8 @@ class TrustScoreSourceContractTest {
                 final int decisionCount, final int overturnedCount,
                 final double alpha, final double beta,
                 final int attestationPositive, final int attestationNegative,
-                final Instant lastComputedAt) {
+                final Instant lastComputedAt,
+                                      String priorSource, Double priorAlpha, Double priorBeta) {
             scores.removeIf(s -> s.actorId.equals(actorId) && s.scoreType == scoreType
                     && java.util.Objects.equals(s.capabilityKey, capabilityKey)
                     && java.util.Objects.equals(s.dimensionKey, dimensionKey));
@@ -372,7 +378,6 @@ class TrustScoreSourceContractTest {
         @Override public List<ActorTrustScoreBase> findByActorIdAndScoreType(final String id, final ScoreType t) {
             return scores.stream().filter(s -> s.actorId.equals(id) && s.scoreType == t).toList();
         }
-        @Override public void updateGlobalTrustScore(final String a, final double g) { }
         @Override public List<ActorTrustScoreBase> findAll() { return scores; }
         @Override public List<ActorTrustScoreBase> findAllByLastComputedAtAfter(final Instant s) { return List.of(); }
     }

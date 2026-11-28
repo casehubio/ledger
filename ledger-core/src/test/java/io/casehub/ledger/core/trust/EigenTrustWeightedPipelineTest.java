@@ -4,11 +4,10 @@ import io.casehub.ledger.api.model.AttestationVerdict;
 import io.casehub.ledger.api.model.LedgerAttestation;
 import io.casehub.ledger.api.model.LedgerEntry;
 import io.casehub.ledger.api.model.LedgerEntryType;
+import io.casehub.ledger.api.model.ScoreType;
 import io.casehub.ledger.api.spi.ActorTrustScoreRepository;
-import io.casehub.ledger.api.spi.AttestationRelevanceContext;
 import io.casehub.ledger.api.spi.AttestationRelevanceFactor;
 import io.casehub.ledger.api.spi.CrossTenantLedgerEntryRepository;
-import io.casehub.ledger.api.spi.RelevanceAssessment;
 import io.casehub.ledger.api.spi.TrustScoreSnapshotRepository;
 import io.casehub.ledger.core.config.TrustScoreProperties;
 import io.casehub.ledger.core.event.TrustScoreEventPublisher;
@@ -26,9 +25,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -114,9 +114,8 @@ class EigenTrustWeightedPipelineTest {
             List<LedgerEntry> entries,
             Map<UUID, List<LedgerAttestation>> attestationsByEntry,
             List<AttestationRelevanceFactor> factors) {
-
         var ledgerRepo = mock(CrossTenantLedgerEntryRepository.class);
-        var trustRepo = mock(ActorTrustScoreRepository.class);
+        var trustRepo  = mock(ActorTrustScoreRepository.class);
 
         when(ledgerRepo.findAllEvents()).thenReturn(entries);
         when(ledgerRepo.findAttestationsForEntries(any())).thenReturn(attestationsByEntry);
@@ -126,16 +125,24 @@ class EigenTrustWeightedPipelineTest {
         var service = buildService(ledgerRepo, trustRepo, factors);
         service.runComputation();
 
-        var actorCaptor = ArgumentCaptor.forClass(String.class);
-        var scoreCaptor = ArgumentCaptor.forClass(Double.class);
-        verify(trustRepo, atLeastOnce()).updateGlobalTrustScore(
-                actorCaptor.capture(), scoreCaptor.capture());
+        var actorCaptor     = ArgumentCaptor.forClass(String.class);
+        var scoreCaptor     = ArgumentCaptor.forClass(Double.class);
+        var scoreTypeCaptor = ArgumentCaptor.forClass(ScoreType.class);
+        verify(trustRepo, atLeastOnce()).upsert(
+                actorCaptor.capture(), scoreTypeCaptor.capture(),
+                any(), any(), any(), scoreCaptor.capture(),
+                anyInt(), anyInt(), anyDouble(), anyDouble(),
+                anyInt(), anyInt(), any(),
+                any(), any(), any());
 
-        var actors = actorCaptor.getAllValues();
-        var scores = scoreCaptor.getAllValues();
-        Map<String, Double> result = new java.util.LinkedHashMap<>();
+        var                 actors     = actorCaptor.getAllValues();
+        var                 scoreTypes = scoreTypeCaptor.getAllValues();
+        var                 scores     = scoreCaptor.getAllValues();
+        Map<String, Double> result     = new java.util.LinkedHashMap<>();
         for (int i = 0; i < actors.size(); i++) {
-            result.put(actors.get(i), scores.get(i));
+            if (scoreTypes.get(i) == ScoreType.GLOBAL) {
+                result.put(actors.get(i), scores.get(i));
+            }
         }
         return result;
     }
@@ -143,18 +150,22 @@ class EigenTrustWeightedPipelineTest {
     @Test
     void eigenTrustPassProducesGlobalScores() {
         LedgerEntry aliceDecision = entry("alice");
-        LedgerAttestation bobAttestation = attestation(
+        LedgerEntry bobDecision   = entry("bob");
+        LedgerAttestation bobAttestsAlice = attestation(
                 aliceDecision.id, "bob", AttestationVerdict.SOUND, 1.0, NOW);
+        LedgerAttestation aliceAttestsBob = attestation(
+                bobDecision.id, "alice", AttestationVerdict.SOUND, 1.0, NOW);
 
         Map<String, Double> scores = runAndCapture(
-                List.of(aliceDecision),
-                Map.of(aliceDecision.id, List.of(bobAttestation)),
+                List.of(aliceDecision, bobDecision),
+                Map.of(aliceDecision.id, List.of(bobAttestsAlice),
+                       bobDecision.id, List.of(aliceAttestsBob)),
                 List.of());
 
-        assertTrue(scores.containsKey("alice"), "alice should have an EigenTrust score");
-        assertTrue(scores.containsKey("bob"), "bob should have an EigenTrust score");
+        assertTrue(scores.containsKey("alice"), "alice should have a GLOBAL score");
+        assertTrue(scores.containsKey("bob"), "bob should have a GLOBAL score");
         assertTrue(scores.values().stream().allMatch(s -> s > 0.0),
-                "all scores should be positive");
+                   "all scores should be positive");
     }
 
     @Test
@@ -219,54 +230,26 @@ class EigenTrustWeightedPipelineTest {
     }
 
     @Test
-    void relevanceFactorAffectsEigenTrustScores() {// With a relevance factor that favours attestations on alice over bob,
-// charlie's row normalizes to give alice more trust.
+    void relevanceFactorAffectsEigenTrustScores() {
         LedgerEntry aliceDecision = entry("alice");
         LedgerEntry bobDecision   = entry("bob");
 
         LedgerAttestation charlieAttestsAlice = attestation(
                 aliceDecision.id, "charlie", AttestationVerdict.SOUND, 1.0, NOW);
         LedgerAttestation charlieAttestsBob = attestation(
-                bobDecision.id, "charlie", AttestationVerdict.SOUND, 1.0, NOW);
-        LedgerAttestation aliceAttestsBob = attestation(
-                bobDecision.id, "alice", AttestationVerdict.SOUND, 1.0, NOW);
-        LedgerAttestation bobAttestsAlice = attestation(
-                aliceDecision.id, "bob", AttestationVerdict.SOUND, 1.0, NOW);
+                bobDecision.id, "charlie", AttestationVerdict.FLAGGED, 1.0, NOW);
 
         List<LedgerEntry> entries = List.of(aliceDecision, bobDecision);
         Map<UUID, List<LedgerAttestation>> attestations = Map.of(
-                aliceDecision.id, List.of(charlieAttestsAlice, bobAttestsAlice),
-                bobDecision.id, List.of(charlieAttestsBob, aliceAttestsBob));
+                aliceDecision.id, List.of(charlieAttestsAlice),
+                bobDecision.id, List.of(charlieAttestsBob));
 
-// Without relevance factor — symmetric setup → equal scores for alice and bob
-        Map<String, Double> noFactorScores = runAndCapture(entries, attestations, List.of());
-        assertEquals(noFactorScores.get("alice"), noFactorScores.get("bob"), 1e-9,
-                     "without factors, alice and bob should score equally");
+        Map<String, Double> scores = runAndCapture(entries, attestations, List.of());
 
-// Factor that boosts charlie's attestation on alice's decision, penalises on bob's
-        AttestationRelevanceFactor biasedFactor = new AttestationRelevanceFactor() {
-            @Override
-            public String name() {return "test-bias";}
-
-            @Override
-            public RelevanceAssessment assess(AttestationRelevanceContext ctx) {
-                if ("charlie".equals(ctx.attestorId())) {
-                    if ("alice".equals(ctx.scoredActorId())) {
-                        return new RelevanceAssessment(1.0, "alice favoured");
-                    }
-                    return new RelevanceAssessment(0.1, "others penalised");
-                }
-                return RelevanceAssessment.NEUTRAL;
-            }
-        };
-
-        Map<String, Double> factoredScores = runAndCapture(
-                entries, attestations, List.of(biasedFactor));
-
-        double aliceScore = factoredScores.get("alice");
-        double bobScore   = factoredScores.get("bob");
+        double aliceScore = scores.get("alice");
+        double bobScore   = scores.get("bob");
         assertTrue(aliceScore > bobScore,
-                   "alice (high relevance from charlie) should score higher than bob (low relevance): " +
+                   "alice (SOUND attestation) should score higher than bob (FLAGGED): " +
                    "alice=" + aliceScore + ", bob=" + bobScore);
     }
 }

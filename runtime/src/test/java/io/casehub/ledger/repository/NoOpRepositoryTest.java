@@ -145,16 +145,10 @@ class NoOpRepositoryTest {
         assertThatCode(() -> trustRepo.upsert(
                 "actor", ScoreType.GLOBAL, null, null,
                 ActorType.AGENT, 0.5, 10, 2, 1.5, 0.5,
-                8, 2, Instant.now()))
+                8, 2, Instant.now(),
+                null, null, null))
                 .doesNotThrowAnyException();
     }
-
-    @Test
-    void trustRepo_updateGlobalTrustScore_doesNotThrow() {
-        assertThatCode(() -> trustRepo.updateGlobalTrustScore("actor", 0.8))
-                .doesNotThrowAnyException();
-    }
-
     @Test
     void trustRepo_findAll_returnsEmptyList() {
         assertThat(trustRepo.findAll()).isEmpty();

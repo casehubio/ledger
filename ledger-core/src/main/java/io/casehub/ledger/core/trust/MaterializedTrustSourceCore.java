@@ -31,12 +31,16 @@ public class MaterializedTrustSourceCore implements TrustScoreSource {
                          .map(s -> {
                              int    directCount = s.attestationPositive + s.attestationNegative;
                              double sufficiency = Math.min(1.0, directCount / 10.0);
+                             io.casehub.ledger.api.model.PriorSource ps = s.priorSource != null
+                                                                          ? io.casehub.ledger.api.model.PriorSource.valueOf(s.priorSource) : null;
+                             Double priorMean = (s.priorAlpha != null && s.priorBeta != null
+                                                 && (s.priorAlpha + s.priorBeta) > 0)
+                                                ? s.priorAlpha / (s.priorAlpha + s.priorBeta) : null;
                              return new io.casehub.ledger.api.model.TrustScoreDetail(
                                      s.trustScore,
                                      io.casehub.ledger.api.model.TrustAlgorithm.BETA,
-                                     directCount,
-                                     sufficiency,
-                                     null, null, null, null);
+                                     directCount, sufficiency,
+                                     ps, priorMean, s.priorAlpha, s.priorBeta);
                          });
     }
 
