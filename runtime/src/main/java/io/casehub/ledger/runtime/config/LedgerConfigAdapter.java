@@ -37,7 +37,7 @@ public final class LedgerConfigAdapter {
         );
     }
 
-    private static TrustScoreProperties mapTrustScore(LedgerConfig.TrustScoreConfig ts) {
+    public static TrustScoreProperties mapTrustScore(LedgerConfig.TrustScoreConfig ts) {
         return new TrustScoreProperties(
                 ts.enabled(), ts.decayHalfLifeDays(), ts.routingEnabled(), ts.routingDeltaThreshold(),
                 ts.schedule(),

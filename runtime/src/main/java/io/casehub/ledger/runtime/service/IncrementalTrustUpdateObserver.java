@@ -1,10 +1,15 @@
 package io.casehub.ledger.runtime.service;
 
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-
+import io.casehub.ledger.api.model.ActorTrustScoreBase;
+import io.casehub.ledger.api.model.LedgerAttestation;
+import io.casehub.ledger.api.model.LedgerEntry;
+import io.casehub.ledger.api.spi.CrossTenantLedgerEntryRepository;
+import io.casehub.ledger.core.event.TrustScoreActorUpdatedEvent;
+import io.casehub.ledger.core.model.AttestationRecordedEvent;
+import io.casehub.ledger.core.trust.BetaPrior;
+import io.casehub.ledger.core.trust.EigenTrustPriorCache;
+import io.casehub.ledger.runtime.config.LedgerConfig;
+import io.casehub.ledger.runtime.qualifier.CrossTenant;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.enterprise.event.Observes;
@@ -12,17 +17,12 @@ import jakarta.enterprise.event.TransactionPhase;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import jakarta.transaction.Transactional.TxType;
-
 import org.jboss.logging.Logger;
 
-import io.casehub.ledger.runtime.config.LedgerConfig;
-import io.casehub.ledger.api.model.ActorTrustScoreBase;
-import io.casehub.ledger.api.model.LedgerAttestation;
-import io.casehub.ledger.api.model.LedgerEntry;
-import io.casehub.ledger.core.model.AttestationRecordedEvent;
-import io.casehub.ledger.runtime.qualifier.CrossTenant;
-import io.casehub.ledger.api.spi.CrossTenantLedgerEntryRepository;
-import io.casehub.ledger.core.event.TrustScoreActorUpdatedEvent;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * CDI observer that triggers immediate per-actor trust score recomputation
@@ -62,6 +62,9 @@ public class IncrementalTrustUpdateObserver {
 
     @Inject
     Event<TrustScoreActorUpdatedEvent> actorUpdatedEvent;
+    @Inject
+    EigenTrustPriorCache               eigenTrustPriorCache;
+
 
     @Transactional(TxType.REQUIRES_NEW)
     void onAttestationRecorded(
@@ -86,8 +89,9 @@ public class IncrementalTrustUpdateObserver {
             final Map<UUID, List<LedgerAttestation>> attestationsByEntry =
                     (Map<UUID, List<LedgerAttestation>>) (Map<?,?>) ledgerRepo.findAttestationsByActorId(event.actorId());
 
+            final BetaPrior prior = eigenTrustPriorCache.getPrior(event.actorId());
             final List<ActorTrustScoreBase> scores =
-                    perActorComputer.computeForActor(event.actorId(), decisions, attestationsByEntry, now);
+                    perActorComputer.computeForActor(event.actorId(), decisions, attestationsByEntry, now, prior);
 
             final TrustScoreActorUpdatedEvent payload = new TrustScoreActorUpdatedEvent(event.actorId(), scores, now);
             actorUpdatedEvent.fire(payload);

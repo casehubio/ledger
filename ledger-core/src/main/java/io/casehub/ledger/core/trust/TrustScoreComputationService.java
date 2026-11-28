@@ -11,7 +11,6 @@ import io.casehub.ledger.core.config.TrustScoreProperties;
 import io.casehub.ledger.core.federation.TrustBootstrapServiceCore;
 
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -56,7 +55,10 @@ public class TrustScoreComputationService {
         this.relevanceComposer  = relevanceComposer;
     }
 
-    public void runComputation() {
+
+    public record ComputationResult(Map<String, BetaPrior> derivedPriors) {}
+
+    public ComputationResult runComputation() {
         Map<String, ActorTrustScoreBase> previousSnapshot;
         if (publisher.needsPreviousSnapshot()) {
             previousSnapshot = trustRepo.findAllDetached().stream()
@@ -91,9 +93,43 @@ public class TrustScoreComputationService {
         Map<UUID, List<LedgerAttestation>> attestationsByEntry =
                 (Map<UUID, List<LedgerAttestation>>) (Map<?, ?>) ledgerRepo.findAttestationsForEntries(entryIds);
 
+        // EigenTrust pass (before per-actor loop)
+        Map<String, Double> eigenScores = Map.of();
+        if (properties.eigentrust().enabled()) {
+            eigenScores = runEigenTrustPass(allEvents, attestationsByEntry);
+        }
+
+        // Population fit
+        PopulationFit populationFit = PopulationFit.INSUFFICIENT;
+        if (!eigenScores.isEmpty()) {
+            double sigmaLog = EigenTrustPriorDeriver.computeSigmaLog(eigenScores);
+            List<Double> filteredScores = trustRepo.findAll().stream()
+                                                   .filter(s -> s.scoreType == ScoreType.GLOBAL)
+                                                   .filter(s -> (s.attestationPositive + s.attestationNegative) >= 5)
+                                                   .map(s -> s.trustScore)
+                                                   .toList();
+            populationFit = EigenTrustPriorDeriver.fitPopulation(
+                    filteredScores, sigmaLog, filteredScores.size(),
+                    properties.eigentrust().priorStrengthMax());
+            java.util.logging.Logger.getLogger(TrustScoreComputationService.class.getName())
+                                    .info("EigenTrust population fit: kappa=" + populationFit.kappa()
+                                          + " mean=" + populationFit.populationMean()
+                                          + " k=" + populationFit.sensitivityK()
+                                          + " sufficient=" + populationFit.sufficient());
+        }
+
+        // Per-actor loop with derived priors
+        Map<String, BetaPrior> priorMap = new LinkedHashMap<>();
         for (Map.Entry<String, List<LedgerEntry>> actorEntry : byActor.entrySet()) {
             String            actorId   = actorEntry.getKey();
             List<LedgerEntry> decisions = actorEntry.getValue();
+
+            BetaPrior prior = BetaPrior.UNINFORMED;
+            if (eigenScores.containsKey(actorId) && populationFit.sufficient()) {
+                prior = EigenTrustPriorDeriver.derivePrior(
+                        eigenScores.get(actorId), eigenScores.size(), populationFit);
+                priorMap.put(actorId, prior);
+            }
 
             Set<UUID> actorEntryIds = decisions.stream()
                                                .map(e -> e.id).collect(Collectors.toSet());
@@ -104,11 +140,7 @@ public class TrustScoreComputationService {
                 }
             }
 
-            perActorComputer.computeForActor(actorId, decisions, actorAttestationsByEntry, now);
-        }
-
-        if (properties.eigentrust().enabled()) {
-            runEigenTrustPass(allEvents, attestationsByEntry);
+            perActorComputer.computeForActor(actorId, decisions, actorAttestationsByEntry, now, prior);
         }
 
         List<ActorTrustScoreBase> currentScores = trustRepo.findAllDetached();
@@ -116,8 +148,10 @@ public class TrustScoreComputationService {
 
         int retentionDays = properties.snapshot().retentionDays();
         if (retentionDays > 0) {
-            snapshotRepo.deleteOlderThan(now.minus(retentionDays, ChronoUnit.DAYS));
+            snapshotRepo.deleteOlderThan(now.minus(retentionDays, java.time.temporal.ChronoUnit.DAYS));
         }
+
+        return new ComputationResult(Map.copyOf(priorMap));
     }
 
     private Map<String, Double> runEigenTrustPass(List<LedgerEntry> allEvents,
