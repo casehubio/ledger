@@ -218,8 +218,8 @@ ErasureResult result = erasureService.erase("alice@example.com");
 
 ### [eigentrust-mesh](../examples/eigentrust-mesh/)
 
-**Demonstrates:** EigenTrust transitive trust propagation — how `globalTrustScore` differs
-from the local Bayesian `trustScore` when peers attest each other's work
+**Demonstrates:** EigenTrust-informed Bayesian Beta scoring — how transitive network
+position shapes the Beta prior, improving cold-start accuracy when peers attest each other's work
 
 **Key pattern:**
 ```java
@@ -231,8 +231,8 @@ attest(AGENT_A, entryC, AttestationVerdict.FLAGGED,     0.95, t);
 // Run Bayesian Beta + EigenTrust power iteration
 trustScoreJob.runComputation();
 
-// trustScore: local Bayesian Beta (verdicts received by this actor)
-// globalTrustScore: EigenTrust result (trust from trustworthy sources weighted higher)
+// trustScore: Bayesian Beta with EigenTrust-derived prior (network position informs cold start)
+// priorSource: EIGENTRUST_NETWORK when prior was derived, UNINFORMED when falling back to Beta(1,1)
 List<ActorTrustScore> scores = trustRepo.findAll();
 ```
 

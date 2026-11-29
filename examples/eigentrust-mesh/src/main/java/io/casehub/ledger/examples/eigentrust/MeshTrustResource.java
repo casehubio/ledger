@@ -47,7 +47,7 @@ public class MeshTrustResource {
         return Response.ok("{\"computed\":true}").build();
     }
 
-    /** Return all actor trust scores, including {@code trustScore} and {@code globalTrustScore}. */
+    /** Return all actor trust scores, including {@code trustScore} and {@code priorSource}. */
     @GET
     @Path("/scores")
     public List<ScoreView> scores() {
@@ -56,15 +56,14 @@ public class MeshTrustResource {
                 .toList();
     }
 
-    /** JSON projection for a single actor's trust scores. */
     public record ScoreView(
             String actorId,
             double trustScore,
-            double globalTrustScore,
+            String priorSource,
             int decisionCount) {
 
         static ScoreView from(final ActorTrustScoreBase s) {
-            return new ScoreView(s.actorId, s.trustScore, s.globalTrustScore, s.decisionCount);
+            return new ScoreView(s.actorId, s.trustScore, s.priorSource, s.decisionCount);
         }
     }
 }

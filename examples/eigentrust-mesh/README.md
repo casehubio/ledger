@@ -31,10 +31,13 @@ other two agents peer-review the result and submit a `LedgerAttestation` with th
 
 After running `TrustScoreJob.runComputation()`:
 
-- **`trustScore`** — Bayesian Beta from direct attestations only. Correctly orders a > b > c.
-- **`globalTrustScore`** — EigenTrust eigenvector share. Propagates through the mesh; a's high
-  incoming trust (from b and c) amplifies its global score, while c's negative incoming trust
-  depresses it further even for agents that have not directly attested on c.
+- **`trustScore`** — Bayesian Beta score. When EigenTrust is enabled, the network position
+  informs the Beta prior: agents with strong transitive trust start with a positive prior,
+  agents below the uniform share start with a negative prior. With enough direct attestations,
+  the prior washes out and the score reflects evidence alone.
+- **`priorSource`** — `EIGENTRUST_NETWORK` when the EigenTrust-derived prior was used,
+  `UNINFORMED` when falling back to Beta(1,1), or `null` when a GlobalScoreStrategy override
+  produced the score.
 
 ## Running the Tests
 
@@ -47,5 +50,5 @@ JAVA_HOME=$(/usr/libexec/java_home -v 26) mvn test -f examples/eigentrust-mesh/p
 ```
 POST /mesh/seed     seed document classifications and peer attestations
 POST /mesh/compute  run TrustScoreJob (Bayesian Beta + EigenTrust)
-GET  /mesh/scores   return [{actorId, trustScore, globalTrustScore, decisionCount}]
+GET  /mesh/scores   return [{actorId, trustScore, priorSource, decisionCount}]
 ```

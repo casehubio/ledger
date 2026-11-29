@@ -35,5 +35,5 @@ misleading and carries a maintenance burden. Checking library versions revealed
 - All existing `findByActorId` callers continue to work — the method returns the GLOBAL row.
 - #61 and #62 add computation logic only — the schema and query infrastructure are already in place.
 - Adding a new score type (e.g. TEMPORAL) requires only a new `ScoreType` enum value — no schema change.
-- EigenTrust (`globalTrustScore`) is only meaningful on GLOBAL rows; documented in Javadoc.
+- EigenTrust network position is folded into the Beta prior (`priorSource`, `priorAlpha`, `priorBeta` on GLOBAL rows); see #250 spec for the prior integration design.
 - `TrustScoreRoutingPublisher` currently keys snapshots by `actorId` — must be updated when #61 ships CAPABILITY rows (tracked in TODO comment on `TrustScoreJob`).
