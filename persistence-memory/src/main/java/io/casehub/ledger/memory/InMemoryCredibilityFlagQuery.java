@@ -1,15 +1,14 @@
 package io.casehub.ledger.memory;
 
 import io.casehub.ledger.api.model.CredibilityFlag;
-import io.casehub.ledger.api.model.LedgerEntry;
 import io.casehub.ledger.api.spi.CredibilityFlagQuery;
+import io.casehub.ledger.core.repository.CredibilityFlagParser;
 import jakarta.annotation.Priority;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 import jakarta.inject.Inject;
 
 import java.time.Instant;
-import java.util.EnumMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -34,17 +33,11 @@ public class InMemoryCredibilityFlagQuery implements CredibilityFlagQuery {
                 .map(e -> e.id)
                 .collect(Collectors.toSet());
 
-        Map<CredibilityFlag, Long> counts = new EnumMap<>(CredibilityFlag.class);
+        Map<CredibilityFlag, Long> counts = CredibilityFlagParser.newCountsMap();
         for (var a : entryRepository.allAttestations()) {
             if (!tenantEntryIds.contains(a.ledgerEntryId)) continue;
             if (a.occurredAt.isBefore(since)) continue;
-            if (a.credibilityFlags == null || a.credibilityFlags.isEmpty()) continue;
-            for (String flag : a.credibilityFlags.split(",")) {
-                String trimmed = flag.trim();
-                if (!trimmed.isEmpty()) {
-                    counts.merge(CredibilityFlag.valueOf(trimmed), 1L, Long::sum);
-                }
-            }
+            CredibilityFlagParser.parseAndCount(a.credibilityFlags, counts);
         }
         return counts;
     }

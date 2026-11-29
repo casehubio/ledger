@@ -2,6 +2,7 @@ package io.casehub.ledger.runtime.repository.jpa;
 
 import io.casehub.ledger.api.model.CredibilityFlag;
 import io.casehub.ledger.api.spi.CredibilityFlagQuery;
+import io.casehub.ledger.core.repository.CredibilityFlagParser;
 import io.casehub.ledger.jpa.LedgerPersistenceUnit;
 import io.quarkus.arc.DefaultBean;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -9,7 +10,6 @@ import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
 
 import java.time.Instant;
-import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
@@ -28,14 +28,9 @@ public class JpaCredibilityFlagQuery implements CredibilityFlagQuery {
                 .setParameter("since", since)
                 .getResultList();
 
-        Map<CredibilityFlag, Long> counts = new EnumMap<>(CredibilityFlag.class);
+        Map<CredibilityFlag, Long> counts = CredibilityFlagParser.newCountsMap();
         for (String s : flagStrings) {
-            for (String flag : s.split(",")) {
-                String trimmed = flag.trim();
-                if (!trimmed.isEmpty()) {
-                    counts.merge(CredibilityFlag.valueOf(trimmed), 1L, Long::sum);
-                }
-            }
+            CredibilityFlagParser.parseAndCount(s, counts);
         }
         return counts;
     }
