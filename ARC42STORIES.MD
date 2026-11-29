@@ -144,7 +144,7 @@ C4Context
 | L1 | Core Entity Model | LedgerEntry, supplements, sequences, repository SPIs, enricher pipeline |
 | L2 | Merkle Tamper Evidence | MMR stored frontier, inclusion proofs, verification, Ed25519 checkpoints |
 | L3 | Privacy & Compliance | GDPR pseudonymisation, Art.17 erasure, Art.22 supplements, PROV-DM, compliance reports, retention |
-| L4 | Trust Scoring | Bayesian Beta, multi-dimensional (capability/dimension/cap×dim), EigenTrust, federation, routing signals |
+| L4 | Trust Scoring | Bayesian Beta with EigenTrust-derived prior, multi-dimensional (capability/dimension/cap×dim), empirical Bayes population fit, federation, routing signals |
 | L5 | Agent Signing | Bilateral Ed25519, key rotation, SUSPECT detection, AgentSigner SPI |
 | L6 | Agent Identity | DID/VC binding, validation pipeline, SCIM integration, platform-identity extraction |
 | L7 | Multi-Tenancy | Explicit tenancyId, cross-tenant operations, tenant isolation, build-time guards |
@@ -212,7 +212,9 @@ C4Container
         Container(calculator, "TrustScoreCalculator", "CDI", "Pure four-pass computation — no persistence")
         Container(gate, "TrustGateService", "CDI", "Threshold enforcement with capability-then-global fallback")
         Container(aggregator, "AttestationAggregator", "CDI", "Multi-attestor consensus — WEIGHTED_MAJORITY, UNANIMOUS, FIRST")
-        Container(eigen, "EigenTrustComputer", "Pure Java", "Power iteration for transitive global trust")
+        Container(eigen, "EigenTrustComputer", "Pure Java", "Power iteration — derives informative Beta prior from network position")
+        Container(priorderiver, "EigenTrustPriorDeriver", "Pure Java", "Empirical Bayes population fit + sigmoid prior derivation")
+        Container(priorcache, "EigenTrustPriorCache", "Pure Java", "Cached per-actor priors for incremental path")
         Container(federation, "Trust Federation", "CDI", "TrustExportService, TrustImportService SPI, TrustBootstrapService")
     }
 
@@ -287,8 +289,8 @@ C4Dynamic
 
 Two paths — nightly batch and incremental per-attestation:
 
-- **Nightly batch:** `TrustScoreJob` iterates all actors with attestations. Delegates per-actor work to `PerActorTrustComputer` → `TrustScoreCalculator` (four-pass: capability → dimension → cap×dim → global). Optional `EigenTrustComputer` post-pass for transitive trust. Fires `TrustScoreFullPayload` and `TrustScoreDeltaPayload` routing events.
-- **Incremental:** `IncrementalTrustUpdateObserver` observes `AttestationRecordedEvent` (`@Observes(AFTER_SUCCESS)`) → `PerActorTrustComputer` in `REQUIRES_NEW` transaction → fires `TrustScoreActorUpdatedEvent`. Gated by `casehub.ledger.trust-score.incremental.enabled`.
+- **Nightly batch:** `TrustScoreJob` delegates to `TrustScoreComputationService` (framework-neutral, pure Java). Pipeline: (1) load entries/attestations, (2) EigenTrust power iteration → per-actor network positions, (3) empirical Bayes population fit → κ from method of moments, (4) per-actor prior derivation via `EigenTrustPriorDeriver` (sigmoid mapping from deviation-from-uniform), (5) `PerActorTrustComputer` → `TrustScoreCalculator` (four-pass: capability → dimension → cap×dim → global, with EigenTrust-derived `BetaPrior` for the GLOBAL pass). `EigenTrustPriorCache` is populated after computation for the incremental path. Fires `TrustScoreFullPayload` and `TrustScoreDeltaPayload` routing events.
+- **Incremental:** `IncrementalTrustUpdateObserver` observes `AttestationRecordedEvent` (`@Observes(AFTER_SUCCESS)`) → reads cached `BetaPrior` from `EigenTrustPriorCache` → `PerActorTrustComputer` in `REQUIRES_NEW` transaction → fires `TrustScoreActorUpdatedEvent`. Cached priors are from the last nightly batch; staleness is bounded by the batch interval. Gated by `casehub.ledger.trust-score.incremental.enabled`.
 
 ### GDPR Art.17 Erasure
 
@@ -516,7 +518,7 @@ Ledger entries can be exported as W3C PROV-DM JSON-LD for regulatory interchange
 **Delivered:** 2026-04-21 | **Issues:** #23 | **Blog:** `2026-04-21-mdp08`, `2026-04-21-mdp09`, `2026-04-21-mdp10`
 
 **What this delivers**
-GDPR Art.17 erasure works without breaking the Merkle chain — `ActorIdentityProvider` tokenises human actor identities; `LedgerErasureService.erase()` severs the token-identity mapping. EigenTrust power iteration computes transitive global trust across agent meshes. The LLM agent identity model (`{model-family}:{persona}@{major}`) establishes stable trust accumulation across stateless sessions.
+GDPR Art.17 erasure works without breaking the Merkle chain — `ActorIdentityProvider` tokenises human actor identities; `LedgerErasureService.erase()` severs the token-identity mapping. EigenTrust power iteration derives informative Beta priors from transitive network position, feeding the Bayesian Beta trust computation with network context for cold-start actors. The LLM agent identity model (`{model-family}:{persona}@{major}`) establishes stable trust accumulation across stateless sessions.
 
 **Accountability gaps closed**
 - GDPR Art.17 right to erasure → L3 Privacy (pseudonymisation with severable mappings)
@@ -921,22 +923,28 @@ Pseudonymisation with severable token mappings — erasure severs the mapping; e
 - **Write-time relevance snapshot** — `LedgerAttestationEnricher` pipeline populates `relevanceSnapshot` JSON on attestations at persist time. Each enricher writes its own keys (e.g. `"org-distance": 2`); factors read their own key at computation time. Snapshot is immutable after write — auditability: the basis for a weight is permanently recorded
 - **Multi-dimensional** — `capabilityTag` on attestations scopes trust per capability; `trustDimension`/`dimensionScore` adds continuous quality dimensions; CAPABILITY_DIMENSION composite scores
 - **Three global strategies** — `AllAttestationsGlobalStrategy` (default, Wang & Vassileva 2003), `ExplicitGlobalAttestationsStrategy`, `FrequencyWeightedGlobalStrategy`
-- **EigenTrust** — opt-in power iteration for transitive trust across agent meshes; applicable when 3+ independent attestors and 10+ distinct actors
+- **EigenTrust as Bayesian prior** — opt-in power iteration derives per-actor network positions, then `EigenTrustPriorDeriver` maps deviation-from-uniform through a sigmoid (`priorMean = σ(k × ln(eigenScore × N))`) to produce a `BetaPrior(α₀, β₀)`. Prior strength κ via empirical Bayes method of moments from the population of well-attested actors. Cold-start ramp prevents discontinuous tier transitions. The prior feeds the GLOBAL Beta pass only; capability/dimension passes use uninformed Beta(1,1). `EigenTrustPriorCache` holds batch-computed priors for the incremental path. Applicable when 3+ independent attestors and 10+ distinct actors
 - **Federation** — `TrustExportService` read-model, `TrustImportService` SPI (seed-if-absent), `TrustBootstrapService` pre-pass in nightly job
 - **Three read strategies** — `MaterializedTrustScoreSource` (DB per call), `CachedTrustScoreSource` (ConcurrentHashMap), `ComputedTrustScoreSource` (on-read from raw attestations)
 - **Routing signals** — `TrustScoreFullPayload`, `TrustScoreDeltaPayload`, `TrustScoreComputedAt` CDI events; consumers choose rebuild, incremental cache, or signal-only
-- **Incremental path** — `IncrementalTrustUpdateObserver` fires per-attestation via `@Observes(AFTER_SUCCESS)` + `REQUIRES_NEW`
+- **Incremental path** — `IncrementalTrustUpdateObserver` fires per-attestation via `@Observes(AFTER_SUCCESS)` + `REQUIRES_NEW`; reads cached `BetaPrior` from `EigenTrustPriorCache` for the GLOBAL pass
+- **Prior persistence** — `ActorTrustScoreBase` carries `priorSource` (`UNINFORMED` or `EIGENTRUST_NETWORK`), `priorAlpha`, `priorBeta` on GLOBAL rows. `TrustScoreDetail` exposes `priorSource`, `priorMean`, `priorAlpha`, `priorBeta` for EU AI Act Art.22 explainability
 
 Not closed here: agent identity binding does not affect trust scores directly (L6). Multi-tenancy: trust scores are global, not per-tenant — an actor's trustworthiness does not change between tenants (L7).
 
 #### Key files
 
 - `runtime/.../model/ActorTrustScore.java` — four ScoreType values × two-column key (`capability_key`, `dimension_key`)
-- `runtime/.../service/TrustScoreCalculator.java` — pure four-pass computation; no persistence, no CDI events
+- `ledger-core/.../trust/TrustScoreCalculator.java` — pure four-pass computation; accepts `BetaPrior` for GLOBAL pass; no persistence, no CDI events
 - `runtime/.../service/TrustGateService.java` — threshold enforcement; capability-then-global fallback; injects `TrustScoreSource`
 - `runtime/.../service/AttestationAggregator.java` — multi-attestor consensus (WEIGHTED_MAJORITY, UNANIMOUS_REQUIRED, FIRST_ATTESTOR)
-- `runtime/.../service/EigenTrustComputer.java` — power iteration; pure Java, no CDI
-- `runtime/.../service/GlobalScoreStrategy.java` — SPI with three `@Alternative` implementations
+- `ledger-core/.../trust/EigenTrustComputer.java` — power iteration; pure Java, no CDI
+- `ledger-core/.../trust/EigenTrustPriorDeriver.java` — population fit (empirical Bayes κ) + sigmoid prior derivation; pure Java
+- `ledger-core/.../trust/BetaPrior.java` — record: (alpha, beta) with UNINFORMED constant; validation rejects ≤0, NaN, Infinity
+- `ledger-core/.../trust/PopulationFit.java` — record: (kappa, populationMean, sensitivityK, sufficient)
+- `ledger-core/.../trust/EigenTrustPriorCache.java` — AtomicReference cache with lazy DB fallback; replaceAll/getPrior
+- `ledger-core/.../trust/TrustScoreComputationService.java` — framework-neutral pipeline: EigenTrust → pop fit → prior → Beta; returns ComputationResult
+- `ledger-core/.../trust/GlobalScoreStrategy.java` — SPI with three `@Alternative` implementations
 - `runtime/.../service/DecayFunction.java` — SPI; default `ExponentialDecayFunction` with valence multiplier
 - `api/.../spi/AttestationRelevanceFactor.java` — SPI: per-attestation relevance factor (pair-scoped)
 - `api/.../spi/AttestationRelevanceContext.java` — record: per-attestation context for relevance assessment
@@ -944,7 +952,7 @@ Not closed here: agent identity binding does not affect trust scores directly (L
 - `api/.../spi/LedgerAttestationEnricher.java` — SPI: write-time attestation enricher (populates relevanceSnapshot)
 - `ledger-core/.../trust/RelevanceComposer.java` — aggregates factors: product with floor
 - `ledger-core/.../trust/AttestationWeights.java` — groups credibility + relevance weights for computation
-- `runtime/.../service/PerActorTrustComputer.java` — delegates to `TrustScoreCalculator`, persists, fires events
+- `runtime/.../service/PerActorTrustComputer.java` — delegates to `PerActorTrustComputerCore`, accepts `BetaPrior` for the GLOBAL pass
 - `runtime/.../service/federation/TrustExportService.java` — structured read-model for cross-deployment export
 
 #### Key wiring
@@ -986,7 +994,7 @@ Multi-dimensional Bayesian Beta trust scoring with SPI strategy pattern — four
 2. Implement a pure computation class (no CDI, no persistence) that runs N passes: one per score type in dependency order (capability → dimension → cap×dim → global).
 3. Define a `GlobalScoreStrategy` SPI. Provide at least one default implementation as `@DefaultBean`.
 4. Define a `TrustScoreSource` SPI to decouple read from write. Implement Materialized (DB), Cached (in-memory with event refresh), and Computed (on-read) strategies as `@Alternative` beans.
-5. Wire incremental updates via CDI `@Observes(AFTER_SUCCESS)` on the attestation-recorded event. Run in `REQUIRES_NEW` to avoid the outer transaction's lifecycle.
+5. Wire incremental updates via CDI `@Observes(AFTER_SUCCESS)` on the attestation-recorded event. Run in `REQUIRES_NEW` to avoid the outer transaction's lifecycle. Use cached priors from the last batch run — staleness is bounded by the batch interval and the prior washes out for well-attested actors.
 6. Define an `AttestationRelevanceFactor` SPI for per-attestation pair-scoped weighting. Compose via product with floor. Normalise per pass to preserve total evidence mass. Capture relevance data in a JSON snapshot at write time — factors read snapshot at computation time for auditability.
 
 ---
@@ -1344,7 +1352,10 @@ L1 (Core Entity Model) is modified by 11 of 12 chapters. This is expected for a 
 | CompromisedWindow | Time window during which a key marked COMPROMISED was active; signatures from this window return SUSPECT |
 | `CrossTenant` | CDI qualifier distinguishing cross-tenant repository beans from tenant-scoped ones |
 | `@DefaultBean` | CDI annotation marking a bean as the default; displaced by any `@ApplicationScoped` or `@Alternative` implementation |
-| EigenTrust | Power iteration algorithm for transitive global trust scores across agent meshes; opt-in, default disabled |
+| `BetaPrior` | Record (alpha, beta) with UNINFORMED constant (1.0, 1.0). Parameterises the starting point of Bayesian Beta computation. EigenTrust-derived priors shift cold-start actors toward their network position |
+| EigenTrust | Power iteration algorithm deriving informative Beta priors from transitive network position; opt-in, default disabled. Pipeline: EigenTrust → `EigenTrustPriorDeriver` (sigmoid + empirical Bayes κ) → `BetaPrior` → GLOBAL Beta pass |
+| `EigenTrustPriorCache` | `AtomicReference` cache holding per-actor `BetaPrior` from the last nightly batch. Lazy DB fallback on restart via `compareAndSet`. Used by `IncrementalTrustUpdateObserver` |
+| `EigenTrustPriorDeriver` | Stateless utility: `fitPopulation` (empirical Bayes κ from method of moments) + `derivePrior` (sigmoid mapping from deviation-from-uniform) + `computeSigmaLog` (sensitivity parameter k from population distribution) |
 | `keyRef` | `Base64URL(SHA-256(publicKey))` — self-derived key reference stored on each signed entry; zero operator configuration |
 | `LedgerAttestationEnricher` | SPI: write-time enricher for attestations (sibling of `LedgerEntryEnricher`). Populates `relevanceSnapshot` JSON on the attestation. Each enricher writes its own keys. Failures non-fatal |
 | Merkle Mountain Range | Append-only hash tree using stored frontier (at most log₂(N) rows per subject); provides O(log N) inclusion proofs |
