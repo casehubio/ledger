@@ -69,6 +69,12 @@ import java.util.UUID;
               + " FROM LedgerAttestation a JOIN LedgerEntry e ON a.ledgerEntryId = e.id"
               + " WHERE e.actorId = :actorId AND e.occurredAt >= :from AND e.occurredAt <= :to"
               + " AND e.tenancyId = :tenancyId GROUP BY a.verdict")
+@NamedQuery(
+        name = "LedgerAttestation.findCredibilityFlagsSince",
+        query = "SELECT a.credibilityFlags FROM LedgerAttestation a"
+              + " JOIN LedgerEntry e ON a.ledgerEntryId = e.id"
+              + " WHERE e.tenancyId = :tenancyId AND a.occurredAt >= :since"
+              + " AND a.credibilityFlags IS NOT NULL")
 public class LedgerAttestation extends io.casehub.ledger.api.model.LedgerAttestation {
 
 

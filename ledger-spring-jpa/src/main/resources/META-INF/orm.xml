@@ -113,6 +113,9 @@
             <basic name="relevanceSnapshot">
                 <column name="relevance_snapshot"/>
             </basic>
+            <basic name="credibilityFlags">
+                <column name="credibility_flags"/>
+            </basic>
         </attributes>
     </mapped-superclass>
 

@@ -49,5 +49,11 @@ public class LedgerAttestation {
      * Write-time enricher JSON snapshot for relevance factors. Null when no enrichers ran.
      */
     public String relevanceSnapshot;
+    /**
+     * Comma-separated {@link CredibilityFlag} names assigned at write time by
+     * the credibility enricher. Null when no flags apply (NEUTRAL assessment).
+     */
+    public String credibilityFlags;
+
 
 }

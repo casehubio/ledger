@@ -60,6 +60,7 @@ CREATE TABLE ledger_attestation (
     dimension_score  DOUBLE PRECISION,
     occurred_at         TIMESTAMP        NOT NULL,
     relevance_snapshot  TEXT,
+    credibility_flags   TEXT,
     CONSTRAINT pk_ledger_attestation PRIMARY KEY (id),
     CONSTRAINT fk_attestation_entry FOREIGN KEY (ledger_entry_id) REFERENCES ledger_entry (id)
 );
