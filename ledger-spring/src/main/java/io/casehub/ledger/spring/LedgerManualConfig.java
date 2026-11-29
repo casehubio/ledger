@@ -189,6 +189,13 @@ public class LedgerManualConfig {
         return new NoOpTrustScoreSnapshotRepository();
     }
 
+    @Bean
+    @ConditionalOnMissingBean(io.casehub.ledger.api.spi.CredibilityFlagQuery.class)
+    io.casehub.ledger.api.spi.CredibilityFlagQuery noOpCredibilityFlagQuery() {
+        return new io.casehub.ledger.core.repository.NoOpCredibilityFlagQuery();
+    }
+
+
     // --- Appender + Outcome ---
 
     @Bean

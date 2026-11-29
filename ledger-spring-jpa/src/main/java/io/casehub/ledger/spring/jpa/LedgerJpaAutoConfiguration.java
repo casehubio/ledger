@@ -78,6 +78,13 @@ public class LedgerJpaAutoConfiguration {
         return new SpringJpaLedgerMerkleFrontierRepository(em);
     }
 
+    @Bean
+    @ConditionalOnMissingBean(io.casehub.ledger.api.spi.CredibilityFlagQuery.class)
+    SpringJpaCredibilityFlagQuery springJpaCredibilityFlagQuery(EntityManager em) {
+        return new SpringJpaCredibilityFlagQuery(em);
+    }
+
+
     private static AgentEntrySigner noOpEntrySigner() {
         AgentSigner noOp = (actorId, data) -> java.util.Optional.empty();
         return new AgentEntrySigner(noOp);
