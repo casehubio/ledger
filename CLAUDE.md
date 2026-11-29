@@ -246,7 +246,8 @@ casehub-ledger/  (local folder: ~/claude/casehub/ledger)
 │           ├── AttestationRelevanceContext.java  — record: per-attestation context for relevance assessment (attestor, actor, snapshot map)
 │           ├── RelevanceAssessment.java          — record: weight ∈ [0,1] + diagnostic reason; NEUTRAL constant
 │           ├── LedgerEntryEnricher.java          — SPI: write-time entry enricher (pluggable @PrePersist pipeline); Priority-ordered, non-fatal; moved from ledger-core in #242
-│           └── LedgerAttestationEnricher.java    — SPI: write-time attestation enricher (populates relevanceSnapshot JSON); sibling of LedgerEntryEnricher
+│           ├── LedgerAttestationEnricher.java    — SPI: write-time attestation enricher (populates relevanceSnapshot JSON); sibling of LedgerEntryEnricher
+│           └── CredibilityFlagQuery.java         — read-path SPI: countByFlag(tenancyId, since) → Map<CredibilityFlag, Long> for anti-gaming dashboard (#259)
 ├── runtime/
 │   └── src/main/resources/META-INF/
 │       └── orm.xml                          — JPA mapped-superclass declarations for api/ model classes (LedgerEntry, LedgerAttestation, LedgerSupplement, ComplianceSupplement, ProvenanceSupplement)
@@ -288,6 +289,7 @@ casehub-ledger/  (local folder: ~/claude/casehub/ledger)
 │       │       ├── JpaCrossTenantLedgerEntryRepository.java
 │       │       ├── JpaErasureReceiptRepository.java — @ApplicationScoped @Priority(1): findByErasedActorId NamedQuery; auto-displaces @DefaultBean NoOp
 │       │       ├── JpaTrustScoreSnapshotRepository.java — @ApplicationScoped @Priority(1): JPA implementation; persist + named query retrieval; auto-displaces @DefaultBean NoOp
+│       │       ├── JpaCredibilityFlagQuery.java      — @ApplicationScoped @DefaultBean: CredibilityFlagQuery impl; loads credibilityFlags strings via NamedQuery, counts in Java (#259)
 │       │       └── LedgerSequenceAllocator.java     — CDI bean: atomic per-(subject, tenant) sequence allocation; dialect detected lazily via INFORMATION_SCHEMA.SETTINGS on H2 (getDatabaseProductName() returns "H2" for all modes; getMetaData().getURL() drops connection properties via Agroal — URL not reliable for mode detection); three-way Dialect enum (POSTGRESQL / H2_PG_MODE / H2_STANDARD); PostgreSQL: single-statement INSERT ON CONFLICT DO UPDATE (atomic upsert, DO UPDATE row lock serialises full save pipeline per tenant); H2+MODE=PostgreSQL: INSERT ON CONFLICT DO NOTHING + UPDATE (H2 2.4.240 rejects ON CONFLICT (col) DO UPDATE); H2 standard: full SQL-standard MERGE WHEN MATCHED UPDATE WHEN NOT MATCHED INSERT (single statement, not concurrent-safe for first inserts)
 │       ├── qualifier/
 │       │   └── CrossTenant.java              — CDI qualifier: disambiguates CrossTenantLedgerEntryRepository from LedgerEntryRepository (Category 1 only; build-time scope validation)
@@ -295,6 +297,7 @@ casehub-ledger/  (local folder: ~/claude/casehub/ledger)
 │       │   ├── DefaultLedgerAppender.java       — CDI bean: default LedgerAppender implementation — constructs PlainLedgerEntry from AuditRecord, delegates to LedgerEntryRepository
 │       │   ├── DefaultReactiveLedgerAppender.java — CDI bean: default ReactiveLedgerAppender implementation — delegates to ReactiveLedgerEntryRepository
 │       │   ├── TraceIdEnricher.java             — auto-populates traceId from active OTel span
+│       │   ├── CredibilityFlagAttestationEnricher.java — CDI wrapper: persists CredibilityFlag values on attestations at write time via AttestorCredibilityPolicy (#259)
 │       │   ├── OtelTraceIdProvider.java         — OTel span reader for TraceIdEnricher
 │       │   ├── LedgerTraceListener.java         — @EntityListeners runner: iterates LedgerEntryEnricher pipeline, non-fatal
 │       │   ├── LedgerMerkleTree.java            — Merkle Mountain Range algorithm (pure static); canonicalBytes() public static — shared by Merkle and agent signing
@@ -429,6 +432,7 @@ casehub-ledger/  (local folder: ~/claude/casehub/ledger)
         ├── InMemoryActorIdentityBindingRepository.java — @Alternative @Priority(1); read-only delegate — reads via blocking.allEntries() filtered by instanceof ActorIdentityBindingEntry + tenancyId; mirrors InMemoryKeyRotationRepository
         ├── InMemoryErasureReceiptRepository.java — @Alternative @Priority(1); read-only delegate — reads via blocking.allEntries() filtered by instanceof ErasureReceiptLedgerEntry + tenancyId
         ├── InMemoryTrustScoreSnapshotRepository.java — @Alternative @Priority(1); CopyOnWriteArrayList store; sorted DESC retrieval
+        ├── InMemoryCredibilityFlagQuery.java     — @Alternative @Priority(1); scans allAttestations() for credibilityFlags; tenancy filter via entry lookup (#259)
         ├── InMemoryAgentSigner.java              — @Alternative @Priority(1); ConcurrentHashMap<String,KeyPair>; register(actorId,keyPair) + clear() for session-boundary reset; see #104
         ├── InMemoryReactiveLedgerEntryRepository.java — @IfBuildProperty(reactive.enabled=true); delegates to blocking
         ├── InMemoryReactiveKeyRotationRepository.java — @IfBuildProperty(reactive.enabled=true); delegates to blocking
