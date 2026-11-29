@@ -1,10 +1,10 @@
 package io.casehub.ledger.memory;
 
-import java.util.UUID;
-
 import io.casehub.ledger.api.model.AttestationVerdict;
 import io.casehub.ledger.jpa.LedgerAttestation;
 import io.casehub.platform.api.identity.ActorType;
+
+import java.util.UUID;
 
 /**
  * Accessor for {@link LedgerAttestation} fields from test code.
@@ -55,4 +55,24 @@ public class LedgerAttestationAccessor extends LedgerAttestation {
     public static String capabilityTag(final io.casehub.ledger.api.model.LedgerAttestation a) {
         return ((LedgerAttestationAccessor) a).capabilityTag;
     }
+
+    /**
+     * Create a test attestation with credibility flags and explicit occurredAt.
+     */
+    public static io.casehub.ledger.api.model.LedgerAttestation createWithFlags(final java.util.UUID entryId,
+                                                                                final java.util.UUID subjectId, final String attestorId, final String capabilityTag,
+                                                                                final String credibilityFlags, final java.time.Instant occurredAt) {
+        final LedgerAttestationAccessor a = new LedgerAttestationAccessor();
+        a.ledgerEntryId    = entryId;
+        a.subjectId        = subjectId;
+        a.attestorId       = attestorId;
+        a.attestorType     = ActorType.AGENT;
+        a.verdict          = AttestationVerdict.SOUND;
+        a.confidence       = 1.0;
+        a.capabilityTag    = capabilityTag;
+        a.credibilityFlags = credibilityFlags;
+        a.occurredAt       = occurredAt;
+        return a;
+    }
+
 }
