@@ -22,11 +22,15 @@ public class LedgerSchedulingConfig {
     static class TrustScoreScheduler {
 
         private final TrustScoreComputationService computationService;
-        private final LedgerProperties props;
+        private final EigenTrustPriorCache         eigenTrustPriorCache;
+        private final LedgerProperties             props;
 
-        TrustScoreScheduler(TrustScoreComputationService service, LedgerProperties props) {
-            this.computationService = service;
-            this.props = props;
+        TrustScoreScheduler(TrustScoreComputationService service,
+                            EigenTrustPriorCache eigenTrustPriorCache,
+                            LedgerProperties props) {
+            this.computationService   = service;
+            this.eigenTrustPriorCache = eigenTrustPriorCache;
+            this.props                = props;
         }
 
         @Scheduled(fixedDelayString = "${casehub.ledger.trust-score.schedule-ms:86400000}")
@@ -35,7 +39,8 @@ public class LedgerSchedulingConfig {
                 return;
             }
             try {
-                computationService.runComputation();
+                TrustScoreComputationService.ComputationResult result = computationService.runComputation();
+                eigenTrustPriorCache.replaceAll(result.derivedPriors());
             } catch (Exception e) {
                 log.log(Level.SEVERE, "Trust score computation failed", e);
             }

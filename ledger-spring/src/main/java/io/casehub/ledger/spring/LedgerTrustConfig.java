@@ -44,6 +44,12 @@ public class LedgerTrustConfig {
     }
 
     @Bean
+    EigenTrustPriorCache eigenTrustPriorCache(ActorTrustScoreRepository trustRepo) {
+        return new EigenTrustPriorCache(trustRepo);
+    }
+
+
+    @Bean
     TrustScoreComputationService trustScoreComputationService(
             CrossTenantLedgerEntryRepository ledgerRepo,
             ActorTrustScoreRepository trustRepo,
@@ -52,11 +58,14 @@ public class LedgerTrustConfig {
             TrustScorePublisherCore publisher,
             LedgerProperties props,
             TrustBootstrapServiceCore bootstrapService,
-            EigenTrustComputer eigenTrustComputer) {
+            EigenTrustComputer eigenTrustComputer,
+            DecayFunction decayFunction,
+            RelevanceComposer relevanceComposer) {
         return new TrustScoreComputationService(
                 ledgerRepo, trustRepo, snapshotRepo,
                 perActorComputer, publisher, props.trustScore(),
-                bootstrapService, eigenTrustComputer);
+                bootstrapService, eigenTrustComputer,
+                decayFunction, relevanceComposer);
     }
 
     @Bean
