@@ -185,6 +185,15 @@ public interface LedgerEntryRepository {
         return Map.of();
     }
 
+    default Map<String, Map<String, Long>> findEndorsementPairCountsByTimeRange(Instant from, Instant to, String tenancyId) {
+        return Map.of();
+    }
+
+    default List<LedgerAttestation> findAttestationsByTimeRange(Instant from, Instant to, String tenancyId) {
+        return List.of();
+    }
+
+
     default Stream<LedgerEntry> streamBySubjectId(UUID subjectId, String tenancyId) {
         return findBySubjectId(subjectId, tenancyId).stream();
     }
