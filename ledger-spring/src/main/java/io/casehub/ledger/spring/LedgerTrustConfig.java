@@ -2,6 +2,7 @@ package io.casehub.ledger.spring;
 
 import io.casehub.ledger.api.spi.ActorTrustScoreRepository;
 import io.casehub.ledger.api.spi.CrossTenantLedgerEntryRepository;
+import io.casehub.ledger.api.spi.TrustComputationCallback;
 import io.casehub.ledger.api.spi.TrustScoreSnapshotRepository;
 import io.casehub.ledger.api.spi.TrustScoreSource;
 import io.casehub.ledger.core.config.LedgerProperties;
@@ -17,6 +18,7 @@ import io.casehub.ledger.core.trust.PerActorTrustComputerCore;
 import io.casehub.ledger.core.trust.TrustScoreCalculator;
 import io.casehub.ledger.core.trust.TrustScoreComputationService;
 import io.casehub.ledger.core.trust.TrustScorePublisherCore;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -60,12 +62,14 @@ public class LedgerTrustConfig {
             TrustBootstrapServiceCore bootstrapService,
             EigenTrustComputer eigenTrustComputer,
             DecayFunction decayFunction,
-            RelevanceComposer relevanceComposer) {
+            RelevanceComposer relevanceComposer,
+            ObjectProvider<TrustComputationCallback> callbacks) {
         return new TrustScoreComputationService(
                 ledgerRepo, trustRepo, snapshotRepo,
                 perActorComputer, publisher, props.trustScore(),
                 bootstrapService, eigenTrustComputer,
-                decayFunction, relevanceComposer);
+                decayFunction, relevanceComposer,
+                callbacks.orderedStream().toList());
     }
 
     @Bean

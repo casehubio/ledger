@@ -2,6 +2,7 @@ package io.casehub.ledger.runtime.service;
 
 import io.casehub.ledger.api.spi.ActorTrustScoreRepository;
 import io.casehub.ledger.api.spi.CrossTenantLedgerEntryRepository;
+import io.casehub.ledger.api.spi.TrustComputationCallback;
 import io.casehub.ledger.api.spi.TrustScoreSnapshotRepository;
 import io.casehub.ledger.core.federation.TrustBootstrapServiceCore;
 import io.casehub.ledger.core.federation.TrustBootstrapSource;
@@ -19,6 +20,8 @@ import io.casehub.ledger.runtime.config.LedgerConfigAdapter;
 import io.casehub.ledger.runtime.qualifier.CrossTenant;
 import io.casehub.ledger.runtime.service.routing.TrustScoreRoutingPublisher;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Any;
+import jakarta.enterprise.inject.Instance;
 import jakarta.enterprise.inject.Produces;
 
 @ApplicationScoped
@@ -42,7 +45,8 @@ public class EigenTrustPriorCacheProducer {
             TrustBootstrapSource bootstrapSource,
             TrustImportService importService,
             DecayFunction decayFunction,
-            RelevanceComposer relevanceComposer) {
+            RelevanceComposer relevanceComposer,
+            @Any Instance<TrustComputationCallback> callbacks) {
 
         var properties = LedgerConfigAdapter.mapTrustScore(config.trustScore());
         var perActor = new PerActorTrustComputerCore(calculator, trustRepo, snapshotRepo);
@@ -52,6 +56,7 @@ public class EigenTrustPriorCacheProducer {
 
         return new TrustScoreComputationService(
                 ledgerRepo, trustRepo, snapshotRepo, perActor, publisherCore,
-                properties, bootstrapCore, eigenTrust, decayFunction, relevanceComposer);
+                properties, bootstrapCore, eigenTrust, decayFunction, relevanceComposer,
+                callbacks.stream().toList());
     }
 }
