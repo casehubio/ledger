@@ -10,7 +10,7 @@
 
 | Module | Artifact ID | Purpose |
 |--------|-------------|---------|
-| `api/` | `casehub-ledger-api` | Pure-Java SPIs and model types -- no JPA, no Quarkus framework deps. Two-tier `LedgerEntry` model: `@MappedSuperclass` base in `api/`, `JpaLedgerEntry` entity in `runtime/`. Contains `LedgerAppender`, `OutcomeRecorder`, `LedgerEntryRepository`, `TrustScoreSource`, `ActorIdentityProvider`, `LedgerTraceIdProvider`, `LedgerEntryEnricher`, `LedgerAttestationEnricher` SPIs and the `AuditRecord` / `OutcomeRecord` value types. Enums: `LedgerEntryType`, `AttestationVerdict`, `ScoreType`, `CapabilityTag`, `ErasureReason`, `KeyRotationReason`. Supplements: `ComplianceSupplement`, `ProvenanceSupplement` (`@MappedSuperclass`). |
+| `api/` | `casehub-ledger-api` | Pure-Java SPIs and model types -- no JPA, no Quarkus framework deps. Two-tier `LedgerEntry` model: `@MappedSuperclass` base in `api/`, `JpaLedgerEntry` entity in `runtime/`. Contains `LedgerAppender`, `OutcomeRecorder`, `LedgerEntryRepository`, `TrustScoreSource`, `ActorIdentityProvider`, `LedgerTraceIdProvider`, `LedgerEntryEnricher`, `LedgerAttestationEnricher`, `TrustComputationCallback` SPIs and the `AuditRecord` / `OutcomeRecord` value types. Enums: `LedgerEntryType`, `AttestationVerdict`, `ScoreType`, `CapabilityTag`, `ErasureReason`, `KeyRotationReason`. Supplements: `ComplianceSupplement`, `ProvenanceSupplement` (`@MappedSuperclass`). |
 | `runtime/` | `casehub-ledger` | Full Quarkus extension: JPA entities (`JpaLedgerEntry`, `PlainLedgerEntry`, `KeyRotationEntry`, `ActorIdentityBindingEntry`, `ErasureReceiptLedgerEntry`, `ActorTrustScore`, `LedgerMerkleFrontier`, `ActorIdentity`, `LedgerEntryArchiveRecord`), all services, repositories, enrichers, privacy, federation, routing, config, and Flyway migrations. |
 | `deployment/` | `casehub-ledger-deployment` | Quarkus build-time augmentation. `LedgerProcessor` enforces `domainContentBytes()` override on subclasses with persistent fields and rejects `@RequestScoped` beans injecting `@CrossTenant`. |
 | `persistence-memory/` | `casehub-ledger-memory` | Zero-datasource in-memory `@Alternative @Priority(1)` implementations of all persistence SPIs -- for `@QuarkusTest` isolation and ephemeral installs. |
@@ -84,6 +84,10 @@ The four-factor weight chain is: `decay × confidence × credibility × normalis
 ### PerActorTrustComputer
 
 `@ApplicationScoped` package-private CDI bean that orchestrates trust computation for a single actor. Called by both `TrustScoreJob` (batch) and `IncrementalTrustUpdateObserver` (per-attestation). Delegates pure computation to `TrustScoreCalculator`, persists results via `ActorTrustScoreRepository.upsert()`, and captures `TrustScoreSnapshot` records for all four score types on every computation.
+
+### TrustComputationCallback
+
+SPI in `api/spi/` invoked by `TrustScoreComputationService.runComputation()` after each actor's scores are computed, with the actor's decisions and their attestations. Lets cross-module integrations (e.g. eidos evidence diversity assessment) participate in the batch pipeline without ledger depending on them. Discovered via `@Any Instance<TrustComputationCallback>` in `EigenTrustPriorCacheProducer` (Quarkus) and `ObjectProvider<TrustComputationCallback>` in `LedgerTrustConfig` (Spring). Exceptions are logged and swallowed per callback — a failing callback never aborts the computation. Not invoked on the incremental (per-attestation) path.
 
 ### Incremental Recomputation
 

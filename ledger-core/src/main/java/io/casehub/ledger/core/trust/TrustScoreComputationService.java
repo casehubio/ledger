@@ -6,6 +6,7 @@ import io.casehub.ledger.api.model.LedgerEntry;
 import io.casehub.ledger.api.model.ScoreType;
 import io.casehub.ledger.api.spi.ActorTrustScoreRepository;
 import io.casehub.ledger.api.spi.CrossTenantLedgerEntryRepository;
+import io.casehub.ledger.api.spi.TrustComputationCallback;
 import io.casehub.ledger.api.spi.TrustScoreSnapshotRepository;
 import io.casehub.ledger.core.config.TrustScoreProperties;
 import io.casehub.ledger.core.federation.TrustBootstrapServiceCore;
@@ -17,10 +18,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 public class TrustScoreComputationService {
 
+    private static final Logger LOG = Logger.getLogger(TrustScoreComputationService.class.getName());
 
     private final CrossTenantLedgerEntryRepository ledgerRepo;
     private final ActorTrustScoreRepository        trustRepo;
@@ -32,6 +36,7 @@ public class TrustScoreComputationService {
     private final EigenTrustComputer               eigenTrustComputer;
     private final DecayFunction                    decayFunction;
     private final RelevanceComposer                relevanceComposer;
+    private final List<TrustComputationCallback>   callbacks;
 
     public TrustScoreComputationService(CrossTenantLedgerEntryRepository ledgerRepo,
                                         ActorTrustScoreRepository trustRepo,
@@ -43,6 +48,21 @@ public class TrustScoreComputationService {
                                         EigenTrustComputer eigenTrustComputer,
                                         DecayFunction decayFunction,
                                         RelevanceComposer relevanceComposer) {
+        this(ledgerRepo, trustRepo, snapshotRepo, perActorComputer, publisher, properties,
+             bootstrapService, eigenTrustComputer, decayFunction, relevanceComposer, List.of());
+    }
+
+    public TrustScoreComputationService(CrossTenantLedgerEntryRepository ledgerRepo,
+                                        ActorTrustScoreRepository trustRepo,
+                                        TrustScoreSnapshotRepository snapshotRepo,
+                                        PerActorTrustComputerCore perActorComputer,
+                                        TrustScorePublisherCore publisher,
+                                        TrustScoreProperties properties,
+                                        TrustBootstrapServiceCore bootstrapService,
+                                        EigenTrustComputer eigenTrustComputer,
+                                        DecayFunction decayFunction,
+                                        RelevanceComposer relevanceComposer,
+                                        List<TrustComputationCallback> callbacks) {
         this.ledgerRepo         = ledgerRepo;
         this.trustRepo          = trustRepo;
         this.snapshotRepo       = snapshotRepo;
@@ -53,6 +73,7 @@ public class TrustScoreComputationService {
         this.eigenTrustComputer = eigenTrustComputer;
         this.decayFunction      = decayFunction;
         this.relevanceComposer  = relevanceComposer;
+        this.callbacks          = List.copyOf(callbacks);
     }
 
 
@@ -141,6 +162,7 @@ public class TrustScoreComputationService {
             }
 
             perActorComputer.computeForActor(actorId, decisions, actorAttestationsByEntry, now, prior);
+            notifyCallbacks(actorId, decisions, actorAttestationsByEntry);
         }
 
         List<ActorTrustScoreBase> currentScores = trustRepo.findAllDetached();
@@ -152,6 +174,19 @@ public class TrustScoreComputationService {
         }
 
         return new ComputationResult(Map.copyOf(priorMap));
+    }
+
+    private void notifyCallbacks(String actorId,
+                                 List<LedgerEntry> decisions,
+                                 Map<UUID, List<LedgerAttestation>> attestationsByEntry) {
+        for (TrustComputationCallback callback : callbacks) {
+            try {
+                callback.afterActorComputation(actorId, decisions, attestationsByEntry);
+            } catch (RuntimeException e) {
+                LOG.log(Level.WARNING, "TrustComputationCallback " + callback.getClass().getName()
+                                       + " failed for actor " + actorId, e);
+            }
+        }
     }
 
     private Map<String, Double> runEigenTrustPass(List<LedgerEntry> allEvents,
