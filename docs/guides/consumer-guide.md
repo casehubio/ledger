@@ -9,7 +9,7 @@
 
 ## Purpose
 
-Zero knowledge of business domain. Consumers extend it; it never extends them. Any Quarkus or Spring Boot app adds the appropriate dependency and immediately gets:
+23 modules across Quarkus and Spring Boot. Zero knowledge of business domain. Consumers extend it; it never extends them. Any Quarkus or Spring Boot app adds the appropriate dependency and immediately gets:
 
 - Immutable append-only audit log (`LedgerEntry` base entity with JPA JOINED inheritance)
 - Merkle Mountain Range tamper evidence (RFC 9162 stored frontier -- O(log N) inclusion proofs, Ed25519 signed checkpoints)

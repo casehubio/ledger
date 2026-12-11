@@ -21,6 +21,13 @@
 | `signing/` | (reactor POM) | Cloud-managed Ed25519 signing adapters. 8 sub-modules (4 pure Java + 4 Quarkus CDI adapters). |
 | `examples/` | (reactor POM) | 14 runnable example applications. Not deployed. |
 | `consumer-compat-test/` | `casehub-ledger-consumer-compat-test` | Boot guard for CDI graph integrity. Standalone POM (not a child of ledger parent). |
+| `reporting/` | `casehub-ledger-reporting` | Compliance reporting: Qute HTML templates, PDF via platform `PdfGenerator`, content negotiation (JSON/CSV/HTML/PDF). |
+| `ledger-core/` | `casehub-ledger-core` | Framework-neutral POJOs with constructor injection -- shared by Quarkus and Spring. |
+| `ledger-jpa-common/` | `casehub-ledger-jpa-common` | Shared JPA entities, Flyway migrations, `LedgerSequenceAllocator` -- consumed by Quarkus and Spring JPA modules. |
+| `ledger-spring/` | `casehub-ledger-spring` | Spring Boot auto-configuration: config, scheduling, events, enricher pipeline. |
+| `ledger-spring-jpa/` | `casehub-ledger-spring-jpa` | Spring Data JPA repositories for all 5 ledger SPIs. |
+| `ledger-signing-spring/` | `casehub-ledger-signing-spring` | Consolidated Spring signing auto-config for all 4 KMS backends. |
+| `ledger-spring-integration-test/` | `casehub-ledger-spring-integration-test` | `@SpringBootTest` with PostgreSQL Testcontainers. |
 
 ---
 
