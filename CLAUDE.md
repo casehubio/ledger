@@ -2,6 +2,7 @@
 
 **Name:** casehub-ledger
 
+
 ## CaseHub Platform Context
 
 This repo is one of 31 in the CaseHub platform — a multi-repo Quarkus/Java
@@ -57,28 +58,24 @@ check for an active issue. If none, run issue-workflow Phase 1 first.
 
 | Topic | Document | Section |
 |-------|----------|---------|
-| Architecture & design decisions | `ARC42STORIES.MD` | §4 Solution Strategy |
+| Architecture & threading model | `docs/guides/contributor-guide.md` | §Architecture Overview |
 | Module structure | `docs/guides/contributor-guide.md` | §Module Structure |
-| Save pipeline & threading | `docs/guides/contributor-guide.md` | §Architecture Overview |
 | Trust score architecture | `docs/guides/contributor-guide.md` | §Trust Score Architecture |
-| Attestation relevance pipeline | `docs/guides/contributor-guide.md` | §Attestation Relevance Pipeline |
-| Merkle hash & verification | `docs/guides/contributor-guide.md` | §Content-Aware Merkle Leaf Hash |
+| Cloud KMS signers | `docs/guides/contributor-guide.md` | §Cloud KMS Signers |
+| Privacy architecture | `docs/guides/contributor-guide.md` | §Privacy Architecture |
 | Repository architecture | `docs/guides/contributor-guide.md` | §Repository Architecture |
-| CDI bean graph | `docs/guides/contributor-guide.md` | §CDI Bean Graph |
-| Enricher pipeline | `docs/guides/contributor-guide.md` | §LedgerEnricherPipeline |
-| GDPR erasure | `docs/guides/contributor-guide.md` | §LedgerErasureService |
-| Consumer API & quick start | `docs/guides/consumer-guide.md` | — |
-| Ledger deep-dive | `../parent/docs/repos/casehub-ledger.md` | — |
+| Consumer pattern (JOINED inheritance) | `docs/guides/consumer-guide.md` | §Consumer Pattern |
+| Modules to depend on | `docs/guides/consumer-guide.md` | §Modules to Depend On |
+| Configuration reference | `docs/guides/consumer-guide.md` | §Configuration |
+| Spring Boot deployment | `docs/guides/consumer-guide.md` | §Spring Boot Deployment |
 
 ---
 
 ## Build & Test
 
 ```bash
-mvn clean install                        # build all modules
-mvn test                                 # full test suite
-mvn test -pl runtime                     # runtime module only
-mvn test -Pwith-signing                  # signing module tests
+mvn install -DskipTests -q              # install all modules
+mvn verify                               # full test suite
 ```
 
 **Versions:** Quarkus `3.39.3`, casehub `0.4-SNAPSHOT`. Bump together across all repos.
@@ -87,18 +84,13 @@ mvn test -Pwith-signing                  # signing module tests
 
 **Use `mvn` not `./mvnw`** — wrapper not configured.
 
-**Docker required for PostgreSQL tests.** `JpaSequenceNumberPgIT` and `LedgerHealthJobPgIT`
-use Testcontainers. All other tests use H2 in-memory.
-
 ---
 
-## Schema Convention
+## Dual-Framework Support
 
-No existing installations — all schema changes go directly into base migration files
-(V1000–V1011). Do NOT create incremental migrations. Rewrite the relevant file in place.
-
-Migrations live at `runtime/src/main/resources/db/ledger/migration/`. Consumers must add
-`classpath:db/ledger/migration` to `quarkus.flyway.locations`.
+Ledger publishes both Quarkus and Spring Boot modules. The `-core` modules are
+framework-neutral POJOs. Spring auto-configurations are generated from Quarkus
+`@Produces` via `spring-generator`.
 
 ---
 
@@ -106,14 +98,11 @@ Migrations live at `runtime/src/main/resources/db/ledger/migration/`. Consumers 
 
 These cause silent failures — read before making changes in the relevant area.
 
-- **Extend `JpaLedgerEntry`, not `LedgerEntry`.** `LedgerEntry` is `@MappedSuperclass` with JPA annotations in `orm.xml`. Extending it directly duplicates columns → silent bad INSERTs.
-- **`domainContentBytes()` override required.** All `@Entity` subclasses with persistent fields must override it — build-time guard in `LedgerProcessor` enforces this.
-- **Inject `LedgerEntryRepository`, not concrete class.** Concrete-class injection creates two stores → silent data loss.
-- **`findEntryById()`, not `findById()`.** Renamed to avoid Panache method conflict — calling `findById()` resolves to wrong implementation.
-- **`canonicalBytes()` is `public final`.** Do not attempt to override — subclass-specific content goes in `domainContentBytes()`.
-- **`metadata` must not contain PII.** GDPR erasure does not scan field contents — PII in metadata survives erasure.
-- **`NoOp*Repository` beans are `@DefaultBean`.** If you depend on ledger without a persistence module (JPA or in-memory), all writes silently no-op. Check CDI wiring.
-- **`ActorType.HUMAN` only for pseudonymisation.** SYSTEM and AGENT actors skip tokenisation — not natural persons.
+- **`NoOpLedgerEntryRepository` is `@DefaultBean`.** It silently swallows all `save()` calls. Consumers MUST add `JpaLedgerEntryRepository` to `selected-alternatives` or ledger writes silently do nothing.
+- **`NoOpActorTrustScoreRepository` is `@DefaultBean`.** Same pattern — trust score reads return `Optional.empty()` silently. Add `JpaActorTrustScoreRepository` to `selected-alternatives`.
+- **Extend `JpaLedgerEntry`, not `LedgerEntry`.** `LedgerEntry` is `@MappedSuperclass`. Extending it directly duplicates all parent columns into the subclass table.
+- **Override `domainContentBytes()` on all entity subclasses.** Build-time guard in `LedgerProcessor` enforces this. Pipe-delimited UTF-8 bytes of all non-`@Transient` fields.
+- **`_remote.repositories` in cached JARs.** Maven rejects cached artifacts whose source repo ID doesn't match. Strip these files before caching.
 
 ---
 
