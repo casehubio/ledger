@@ -78,6 +78,13 @@ check for an active issue. If none, run issue-workflow Phase 1 first.
 | Modules to depend on | `docs/guides/consumer-guide.md` | §Modules to Depend On |
 | Configuration reference | `docs/guides/consumer-guide.md` | §Configuration |
 | Spring Boot deployment | `docs/guides/consumer-guide.md` | §Spring Boot Deployment |
+| Federation services | `docs/guides/contributor-guide.md` | §Federation Services |
+| Trust routing events | `docs/guides/contributor-guide.md` | §Trust Routing Events |
+| REST API | `docs/guides/consumer-guide.md` | §REST API |
+| Enricher pipeline | `docs/guides/consumer-guide.md` | §Enricher Pipeline |
+| Annotation-driven audit | `docs/guides/consumer-guide.md` | §Annotation-Driven Audit |
+| Flyway conventions | `docs/guides/consumer-guide.md` | §Flyway Conventions |
+| Multi-tenancy | `docs/guides/consumer-guide.md` | §Multi-Tenancy |
 
 ---
 
@@ -87,8 +94,6 @@ check for an active issue. If none, run issue-workflow Phase 1 first.
 mvn install -DskipTests -q              # install all modules
 mvn verify                               # full test suite
 ```
-
-**Versions:** Quarkus `3.39.3`, casehub `0.4-SNAPSHOT`. Bump together across all repos.
 
 **GitHub Packages:** `server-id: github` at `https://maven.pkg.github.com/casehubio/*`
 
@@ -104,7 +109,6 @@ Ledger publishes both Quarkus and Spring Boot modules. The `-core` modules are
 framework-neutral POJOs. Spring auto-configurations are generated from Quarkus
 `@Produces` via `spring-generator`.
 
----
 
 ---
 

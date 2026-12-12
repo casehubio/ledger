@@ -33,12 +33,32 @@ documentation_index:
 - topic: Spring Boot deployment
   document: docs/guides/consumer-guide.md
   section: §Spring Boot Deployment
+- topic: Federation services
+  document: docs/guides/contributor-guide.md
+  section: §Federation Services
+- topic: Trust routing events
+  document: docs/guides/contributor-guide.md
+  section: §Trust Routing Events
+- topic: REST API
+  document: docs/guides/consumer-guide.md
+  section: §REST API
+- topic: Enricher pipeline
+  document: docs/guides/consumer-guide.md
+  section: §Enricher Pipeline
+- topic: Annotation-driven audit
+  document: docs/guides/consumer-guide.md
+  section: §Annotation-Driven Audit
+- topic: Flyway conventions
+  document: docs/guides/consumer-guide.md
+  section: §Flyway Conventions
+- topic: Multi-tenancy
+  document: docs/guides/consumer-guide.md
+  section: §Multi-Tenancy
 build:
   commands:
   - 'mvn install -DskipTests -q              # install all modules'
   - 'mvn verify                               # full test suite'
   notes:
-  - '**Versions:** Quarkus `3.39.3`, casehub `0.4-SNAPSHOT`. Bump together across all repos.'
   - '**GitHub Packages:** `server-id: github` at `https://maven.pkg.github.com/casehubio/*`'
   - '**Use `mvn` not `./mvnw`** — wrapper not configured.'
 repo_sections:
@@ -49,8 +69,7 @@ repo_sections:
 
     `@Produces` via `spring-generator`.
 
-
-    ---'
+    '
 critical_gotchas:
 - '**`NoOpLedgerEntryRepository` is `@DefaultBean`.** It silently swallows all `save()` calls. Consumers MUST add `JpaLedgerEntryRepository`
   to `selected-alternatives` or ledger writes silently do nothing.'
