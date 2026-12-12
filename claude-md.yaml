@@ -1,0 +1,66 @@
+name: casehub-ledger
+stack: Java 21 (on Java 26 JVM), Quarkus 3.39.3
+github: casehubio/ledger
+work_tracking: true
+documentation_index:
+- topic: Architecture & threading model
+  document: docs/guides/contributor-guide.md
+  section: §Architecture Overview
+- topic: Module structure
+  document: docs/guides/contributor-guide.md
+  section: §Module Structure
+- topic: Trust score architecture
+  document: docs/guides/contributor-guide.md
+  section: §Trust Score Architecture
+- topic: Cloud KMS signers
+  document: docs/guides/contributor-guide.md
+  section: §Cloud KMS Signers
+- topic: Privacy architecture
+  document: docs/guides/contributor-guide.md
+  section: §Privacy Architecture
+- topic: Repository architecture
+  document: docs/guides/contributor-guide.md
+  section: §Repository Architecture
+- topic: Consumer pattern (JOINED inheritance)
+  document: docs/guides/consumer-guide.md
+  section: §Consumer Pattern
+- topic: Modules to depend on
+  document: docs/guides/consumer-guide.md
+  section: §Modules to Depend On
+- topic: Configuration reference
+  document: docs/guides/consumer-guide.md
+  section: §Configuration
+- topic: Spring Boot deployment
+  document: docs/guides/consumer-guide.md
+  section: §Spring Boot Deployment
+build:
+  commands:
+  - 'mvn install -DskipTests -q              # install all modules'
+  - 'mvn verify                               # full test suite'
+  notes:
+  - '**Versions:** Quarkus `3.39.3`, casehub `0.4-SNAPSHOT`. Bump together across all repos.'
+  - '**GitHub Packages:** `server-id: github` at `https://maven.pkg.github.com/casehubio/*`'
+  - '**Use `mvn` not `./mvnw`** — wrapper not configured.'
+repo_sections:
+- title: Dual-Framework Support
+  content: 'Ledger publishes both Quarkus and Spring Boot modules. The `-core` modules are
+
+    framework-neutral POJOs. Spring auto-configurations are generated from Quarkus
+
+    `@Produces` via `spring-generator`.
+
+
+    ---'
+critical_gotchas:
+- '**`NoOpLedgerEntryRepository` is `@DefaultBean`.** It silently swallows all `save()` calls. Consumers MUST add `JpaLedgerEntryRepository`
+  to `selected-alternatives` or ledger writes silently do nothing.'
+- '**`NoOpActorTrustScoreRepository` is `@DefaultBean`.** Same pattern — trust score reads return `Optional.empty()` silently.
+  Add `JpaActorTrustScoreRepository` to `selected-alternatives`.'
+- '**Extend `JpaLedgerEntry`, not `LedgerEntry`.** `LedgerEntry` is `@MappedSuperclass`. Extending it directly duplicates
+  all parent columns into the subclass table.'
+- '**Override `domainContentBytes()` on all entity subclasses.** Build-time guard in `LedgerProcessor` enforces this. Pipe-delimited
+  UTF-8 bytes of all non-`@Transient` fields.'
+- '**`_remote.repositories` in cached JARs.** Maven rejects cached artifacts whose source repo ID doesn''t match. Strip these
+  files before caching.'
+repo_key: ledger
+project_type: java
